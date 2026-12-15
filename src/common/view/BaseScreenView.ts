@@ -4,18 +4,19 @@
  */
 
 import { DerivedProperty, type TReadOnlyProperty } from "scenerystack/axon";
-import { toFixed } from "scenerystack/dot";
-import { StringUtils } from "scenerystack/phetcommon";
 import { Node, RichText, Text, VBox } from "scenerystack/scenery";
 import { InfoButton, PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
-import { Dialog, ScreenSummaryContent, ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Dialog, ScreenView, type ScreenViewOptions } from "scenerystack/sim";
 import stringManager from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import type { BaseModel } from "../model/BaseModel.js";
 import type { SuperpositionScreenModel } from "../model/ScreenModels.js";
 import { FLAT_INFO_BUTTON_OPTIONS, FLAT_RESET_ALL_BUTTON_OPTIONS } from "../QuantumPotentialButtonOptions.js";
 import { QuantumPotentialAlerter } from "./accessibility/QuantumPotentialAlerter.js";
-import { QuantumPotentialDescriber } from "./accessibility/QuantumPotentialDescriber.js";
+import {
+  QuantumPotentialScreenSummaryContent,
+  type ScreenSummaryOptions,
+} from "./accessibility/QuantumPotentialScreenSummaryContent.js";
 import type { BaseViewState } from "./BaseViewState.js";
 import { CONTROL_PANEL_WIDTH, ControlPanelNode, type ControlPanelNodeOptions } from "./ControlPanelNode.js";
 import { EnergyChartNode } from "./EnergyChartNode.js";
@@ -33,14 +34,6 @@ export type ScreenStringProperties = {
   descriptionStringProperty: TReadOnlyProperty<string>;
   keyConceptsStringProperty: TReadOnlyProperty<string>;
   interactionsStringProperty: TReadOnlyProperty<string>;
-};
-
-/**
- * Options for screen summary content.
- */
-export type ScreenSummaryOptions = {
-  // What this screen is for; read first in the screen summary's play-area paragraph
-  screenDescriptionStringProperty: TReadOnlyProperty<string>;
 };
 
 export abstract class BaseScreenView extends ScreenView {
@@ -65,7 +58,7 @@ export abstract class BaseScreenView extends ScreenView {
 
   protected constructor(model: BaseModel, screenSummaryOptions: ScreenSummaryOptions, options?: ScreenViewOptions) {
     // Create screen summary content before calling super()
-    const screenSummaryContent = BaseScreenView.createAccessibleScreenSummary(model, screenSummaryOptions);
+    const screenSummaryContent = new QuantumPotentialScreenSummaryContent(model, screenSummaryOptions);
 
     super({
       ...options,
@@ -296,54 +289,6 @@ export abstract class BaseScreenView extends ScreenView {
   }
 
   // ==================== ACCESSIBILITY PDOM METHODS ====================
-
-  /**
-   * Builds the PDOM screen summary that ScreenView reads first: the screen's purpose, the controls, and a live
-   * description of the current state that updates with the model and the locale.
-   */
-  private static createAccessibleScreenSummary(model: BaseModel, options: ScreenSummaryOptions): ScreenSummaryContent {
-    const summaryStrings = stringManager.getA11yStrings().screenSummary;
-
-    // Live description of the current state. The locale string Properties are dependencies so the
-    // sentence is rebuilt on a language change as well as on a model change.
-    const currentStateProperty = new DerivedProperty(
-      [
-        model.potentialTypeProperty,
-        model.selectedEnergyLevelIndexProperty,
-        summaryStrings.currentStatePatternStringProperty,
-        summaryStrings.currentStateNoStatesPatternStringProperty,
-      ],
-      (potentialType, levelIndex, currentStatePattern, noStatesPattern) => {
-        const energyLevels = model.getEnergyLevels();
-        const potential = QuantumPotentialDescriber.getPotentialTypeName(potentialType);
-
-        // The selection can briefly exceed the level count until the model clamps it on its next step
-        const energy = energyLevels[levelIndex];
-        if (energy === undefined) {
-          return StringUtils.fillIn(noStatesPattern, { potential: potential });
-        }
-
-        return StringUtils.fillIn(currentStatePattern, {
-          potential: potential,
-          level: levelIndex + 1,
-          total: energyLevels.length,
-          energy: toFixed(energy, 3),
-        });
-      },
-    );
-
-    const parametersProperty = new DerivedProperty(
-      [model.particleMassProperty, model.wellWidthProperty, summaryStrings.parametersPatternStringProperty],
-      (mass, width, pattern) => StringUtils.fillIn(pattern, { mass: toFixed(mass, 2), width: toFixed(width, 2) }),
-    );
-
-    return new ScreenSummaryContent({
-      playAreaContent: options.screenDescriptionStringProperty,
-      controlAreaContent: summaryStrings.controlAreaStringProperty,
-      currentDetailsContent: [currentStateProperty, parametersProperty],
-      interactionHintContent: summaryStrings.interactionHintStringProperty,
-    });
-  }
 
   /**
    * Sets up the PDOM structure for accessibility by adding content to the parent ScreenView's
