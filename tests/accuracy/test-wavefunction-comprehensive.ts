@@ -55,6 +55,7 @@ import type {
 } from "../../src/common/model/PotentialFunction.js";
 import QuantumConstants from "../../src/common/model/QuantumConstants.ts";
 import { Schrodinger1DSolver } from "../../src/common/model/Schrodinger1DSolver.ts";
+import { defined } from "../../src/common/utils/defined.ts";
 
 // Physical constants
 const { HBAR, ELECTRON_MASS, EV_TO_JOULES } = QuantumConstants;
@@ -123,9 +124,9 @@ function percentageError(numerical: number, analytical: number): number {
  * Numerical integration using trapezoidal rule
  */
 function trapezoidalIntegration(y: number[], dx: number): number {
-  let sum = 0.5 * (y[0] + y[y.length - 1]);
+  let sum = 0.5 * (defined(y[0]) + defined(y[y.length - 1]));
   for (let i = 1; i < y.length - 1; i++) {
-    sum += y[i];
+    sum += defined(y[i]);
   }
   return sum * dx;
 }
@@ -134,7 +135,7 @@ function trapezoidalIntegration(y: number[], dx: number): number {
  * Compute integral of wavefunction product: ∫ψ_m(x) * ψ_n(x) dx
  */
 function computeOverlap(psiM: number[], psiN: number[], dx: number): number {
-  const product = psiM.map((val, i) => val * psiN[i]);
+  const product = psiM.map((val, i) => val * defined(psiN[i]));
   return trapezoidalIntegration(product, dx);
 }
 
@@ -171,8 +172,9 @@ function determineParity(wavefunction: number[], _xGrid: number[]): number {
   let norm = 0;
   const n = wavefunction.length;
   for (let i = 0; i < n; i++) {
-    overlap += wavefunction[i] * wavefunction[n - 1 - i];
-    norm += wavefunction[i] * wavefunction[i];
+    const val = defined(wavefunction[i]);
+    overlap += val * defined(wavefunction[n - 1 - i]);
+    norm += val * val;
   }
   return overlap / norm >= 0 ? 1 : -1;
 }
@@ -189,8 +191,8 @@ function checkEdgeDecay(wavefunction: number[], edgePoints: number = 3): { leftD
   let leftSum = 0;
   let rightSum = 0;
   for (let i = 0; i < edgePoints; i++) {
-    leftSum += Math.abs(wavefunction[i]);
-    rightSum += Math.abs(wavefunction[n - 1 - i]);
+    leftSum += Math.abs(defined(wavefunction[i]));
+    rightSum += Math.abs(defined(wavefunction[n - 1 - i]));
   }
   return { leftDecay: leftSum / edgePoints / peak, rightDecay: rightSum / edgePoints / peak };
 }
@@ -208,7 +210,7 @@ function testNormalization(
   let allPassed = true;
 
   for (let n = 0; n < wavefunctions.length; n++) {
-    const psi = wavefunctions[n];
+    const psi = defined(wavefunctions[n]);
     const normSquared = psi.map((val) => val * val);
     const integral = trapezoidalIntegration(normSquared, dx);
     const error = Math.abs(integral - 1.0);
@@ -244,7 +246,7 @@ function testOrthogonality(
   const numStates = wavefunctions.length;
   for (let m = 0; m < numStates; m++) {
     for (let n = m + 1; n < numStates; n++) {
-      const overlap = computeOverlap(wavefunctions[m], wavefunctions[n], dx);
+      const overlap = computeOverlap(defined(wavefunctions[m]), defined(wavefunctions[n]), dx);
       const error = Math.abs(overlap);
       const percentError = error * 100;
 
@@ -277,7 +279,7 @@ function testNodeCounting(wavefunctions: number[][]): {
   let allPassed = true;
 
   for (let n = 0; n < wavefunctions.length; n++) {
-    const nodes = countNodes(wavefunctions[n]);
+    const nodes = countNodes(defined(wavefunctions[n]));
     if (nodes !== n) {
       allPassed = false;
       details.push(`  ❌ State ${n}: has ${nodes} nodes (expected ${n})`);
@@ -299,7 +301,7 @@ function testParityAlternation(wavefunctions: number[][], xGrid: number[]): { pa
   let allPassed = true;
 
   for (let n = 0; n < wavefunctions.length; n++) {
-    const parity = determineParity(wavefunctions[n], xGrid);
+    const parity = determineParity(defined(wavefunctions[n]), xGrid);
     const expectedParity = n % 2 === 0 ? 1 : -1; // Even states have even parity
 
     if (parity !== expectedParity) {
@@ -330,7 +332,7 @@ function testEdgeDecay(
   let allPassed = true;
 
   for (let n = 0; n < wavefunctions.length; n++) {
-    const { leftDecay, rightDecay } = checkEdgeDecay(wavefunctions[n]);
+    const { leftDecay, rightDecay } = checkEdgeDecay(defined(wavefunctions[n]));
     const decay = radial ? rightDecay : Math.max(leftDecay, rightDecay);
 
     if (decay > tolerance) {
@@ -362,11 +364,13 @@ function testEigenvalues(
   const numToTest = Math.min(numericalEnergies.length, analyticalEnergies.length);
 
   for (let n = 0; n < numToTest; n++) {
-    const error = percentageError(numericalEnergies[n], analyticalEnergies[n]);
+    const numericalEnergy = defined(numericalEnergies[n]);
+    const analyticalEnergy = defined(analyticalEnergies[n]);
+    const error = percentageError(numericalEnergy, analyticalEnergy);
     if (error > tolerance * 100) {
       allPassed = false;
       details.push(
-        `  ❌ E[${n}]: ${numericalEnergies[n].toExponential(4)} vs ${analyticalEnergies[n].toExponential(4)} (error: ${error.toFixed(3)}%)`,
+        `  ❌ E[${n}]: ${numericalEnergy.toExponential(4)} vs ${analyticalEnergy.toExponential(4)} (error: ${error.toFixed(3)}%)`,
       );
     }
     maxError = Math.max(maxError, error);
@@ -421,7 +425,7 @@ function testMethodComprehensive(
     // Calculate dx from actual grid returned by solver
     const dx =
       numericalResult.xGrid.length > 1
-        ? numericalResult.xGrid[1] - numericalResult.xGrid[0]
+        ? defined(numericalResult.xGrid[1]) - defined(numericalResult.xGrid[0])
         : (gridConfig.xMax - gridConfig.xMin) / (gridConfig.numPoints - 1);
 
     // Renormalize wavefunctions using the actual grid spacing

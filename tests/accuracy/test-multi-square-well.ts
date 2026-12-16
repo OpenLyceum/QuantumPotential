@@ -31,6 +31,7 @@
 import { solveFiniteSquareWell, solveMultiSquareWell } from "../../src/common/model/analytical-solutions/index.ts";
 import QuantumConstants from "../../src/common/model/QuantumConstants.ts";
 import { Schrodinger1DSolver } from "../../src/common/model/Schrodinger1DSolver.ts";
+import { defined } from "../../src/common/utils/defined.ts";
 
 // Physical constants
 const { HBAR, ELECTRON_MASS, EV_TO_JOULES, NM_TO_M } = QuantumConstants;
@@ -122,7 +123,7 @@ function assert(condition: boolean, message: string): void {
  * Check normalization of wavefunction
  */
 function checkNormalization(x: number[], psi: number[]): number {
-  const dx = x[1] - x[0];
+  const dx = defined(x[1]) - defined(x[0]);
   let norm = 0;
   for (const val of psi) {
     norm += val * val * dx;
@@ -134,10 +135,10 @@ function checkNormalization(x: number[], psi: number[]): number {
  * Check orthogonality between two wavefunctions
  */
 function checkOrthogonality(x: number[], psi1: number[], psi2: number[]): number {
-  const dx = x[1] - x[0];
+  const dx = defined(x[1]) - defined(x[0]);
   let overlap = 0;
   for (let i = 0; i < psi1.length; i++) {
-    overlap += psi1[i] * psi2[i] * dx;
+    overlap += defined(psi1[i]) * defined(psi2[i]) * dx;
   }
   return Math.abs(overlap);
 }
@@ -175,8 +176,8 @@ function checkEdgeDecay(
   const maxPsi = Math.max(...psi.map(Math.abs));
 
   // Check decay at edges (far from wells)
-  const leftEdgeRatio = Math.abs(psi[0]) / maxPsi;
-  const rightEdgeRatio = Math.abs(psi[psi.length - 1]) / maxPsi;
+  const leftEdgeRatio = Math.abs(defined(psi[0])) / maxPsi;
+  const rightEdgeRatio = Math.abs(defined(psi[psi.length - 1])) / maxPsi;
 
   return {
     leftDecay: leftEdgeRatio < EDGE_TOLERANCE,
@@ -195,7 +196,7 @@ function testBasicProperties() {
 
   // Test normalization
   for (let i = 0; i < Math.min(10, wavefunctions.length); i++) {
-    const norm = checkNormalization(xGrid, wavefunctions[i]);
+    const norm = checkNormalization(xGrid, defined(wavefunctions[i]));
     const normError = Math.abs(norm - 1.0);
     assert(
       normError < NORMALIZATION_TOLERANCE,
@@ -207,7 +208,7 @@ function testBasicProperties() {
   // Test orthogonality
   for (let i = 0; i < Math.min(5, wavefunctions.length - 1); i++) {
     for (let j = i + 1; j < Math.min(5, wavefunctions.length); j++) {
-      const overlap = checkOrthogonality(xGrid, wavefunctions[i], wavefunctions[j]);
+      const overlap = checkOrthogonality(xGrid, defined(wavefunctions[i]), defined(wavefunctions[j]));
       assert(
         overlap < ORTHOGONALITY_TOLERANCE,
         `States ${i}-${j}: Overlap ${overlap.toExponential(2)} exceeds tolerance`,
@@ -218,9 +219,11 @@ function testBasicProperties() {
 
   // Test energy ordering (strict monotonicity)
   for (let i = 0; i < energies.length - 1; i++) {
+    const eCurrent = defined(energies[i]);
+    const eNext = defined(energies[i + 1]);
     assert(
-      energies[i + 1] > energies[i] + ENERGY_EPSILON,
-      `Energy ordering violated: E[${i + 1}] = ${energies[i + 1]} ≤ E[${i}] = ${energies[i]}`,
+      eNext > eCurrent + ENERGY_EPSILON,
+      `Energy ordering violated: E[${i + 1}] = ${eNext} ≤ E[${i}] = ${eCurrent}`,
     );
   }
   console.log("  ✓ Energy ordering: Strictly monotonic increasing");
@@ -236,7 +239,7 @@ function testNodeCounts() {
   const { wavefunctions } = result;
 
   for (let i = 0; i < Math.min(10, wavefunctions.length); i++) {
-    const nodes = countNodes(wavefunctions[i]);
+    const nodes = countNodes(defined(wavefunctions[i]));
     assert(nodes === i, `State ${i}: Expected ${i} nodes, found ${nodes}`);
   }
   console.log("  ✓ Node counts: All states have correct number of nodes");
@@ -256,7 +259,7 @@ function testEdgeDecay() {
   const wellRegionEnd = totalSpan / 2;
 
   for (let i = 0; i < Math.min(5, wavefunctions.length); i++) {
-    const decay = checkEdgeDecay(xGrid, wavefunctions[i], wellRegionEnd);
+    const decay = checkEdgeDecay(xGrid, defined(wavefunctions[i]), wellRegionEnd);
     assert(
       decay.leftDecay && decay.rightDecay,
       `State ${i}: Insufficient edge decay (left: ${decay.leftDecay}, right: ${decay.rightDecay})`,
@@ -289,14 +292,16 @@ function testVaryingWellCount() {
     );
 
     // Check ground state normalization
-    const norm = checkNormalization(result.xGrid, wavefunctions[0]);
+    const norm = checkNormalization(result.xGrid, defined(wavefunctions[0]));
     const normError = Math.abs(norm - 1.0);
     assert(
       normError < NORMALIZATION_TOLERANCE,
       `${nWells} wells: Ground state normalization error ${normError.toExponential(2)}`,
     );
 
-    console.log(`  ✓ ${nWells} wells: ${energies.length} states found, ground state E₀ = ${energies[0].toFixed(4)} eV`);
+    console.log(
+      `  ✓ ${nWells} wells: ${energies.length} states found, ground state E₀ = ${defined(energies[0]).toFixed(4)} eV`,
+    );
   }
 }
 
@@ -313,20 +318,21 @@ function testVaryingWellWidth() {
   for (const width of widths) {
     const result = solveMultiWell(3, width, 5.0, 0.2, 1.0, 20);
     const { energies, wavefunctions } = result;
+    const groundEnergy = defined(energies[0]);
 
     // Wider wells should have lower ground state energy (more confined = higher energy)
     assert(
-      energies[0] < previousGroundEnergy,
-      `Width ${width}nm: Ground state energy ${energies[0]} should decrease with width`,
+      groundEnergy < previousGroundEnergy,
+      `Width ${width}nm: Ground state energy ${groundEnergy} should decrease with width`,
     );
-    previousGroundEnergy = energies[0];
+    previousGroundEnergy = groundEnergy;
 
     // Check normalization
-    const norm = checkNormalization(result.xGrid, wavefunctions[0]);
+    const norm = checkNormalization(result.xGrid, defined(wavefunctions[0]));
     const normError = Math.abs(norm - 1.0);
     assert(normError < NORMALIZATION_TOLERANCE, `Width ${width}nm: Normalization error ${normError.toExponential(2)}`);
 
-    console.log(`  ✓ Width ${width}nm: E₀ = ${energies[0].toFixed(4)} eV`);
+    console.log(`  ✓ Width ${width}nm: E₀ = ${groundEnergy.toFixed(4)} eV`);
   }
 
   console.log("  ✓ Ground state energy decreases monotonically with width");
@@ -346,18 +352,19 @@ function testVaryingWellDepth() {
 
     // All energies should be below barrier height
     for (let i = 0; i < Math.min(5, energies.length); i++) {
-      assert(energies[i] < depth, `Depth ${depth}eV: State ${i} energy ${energies[i]} exceeds barrier height`);
+      const energy = defined(energies[i]);
+      assert(energy < depth, `Depth ${depth}eV: State ${i} energy ${energy} exceeds barrier height`);
     }
 
     // Check first excited state
-    const norm = checkNormalization(result.xGrid, wavefunctions[1]);
+    const norm = checkNormalization(result.xGrid, defined(wavefunctions[1]));
     const normError = Math.abs(norm - 1.0);
     assert(
       normError < NORMALIZATION_TOLERANCE,
       `Depth ${depth}eV: First excited state normalization error ${normError.toExponential(2)}`,
     );
 
-    console.log(`  ✓ Depth ${depth}eV: ${energies.length} bound states, E₀ = ${energies[0].toFixed(4)} eV`);
+    console.log(`  ✓ Depth ${depth}eV: ${energies.length} bound states, E₀ = ${defined(energies[0]).toFixed(4)} eV`);
   }
 }
 
@@ -372,10 +379,11 @@ function testVaryingWellSeparation() {
   for (const sep of separations) {
     const result = solveMultiWell(3, 1.0, 5.0, sep, 1.0, 20);
     const { energies, wavefunctions, xGrid } = result;
+    const groundPsi = defined(wavefunctions[0]);
 
     // Check ground state
-    const norm = checkNormalization(xGrid, wavefunctions[0]);
-    const nodes = countNodes(wavefunctions[0]);
+    const norm = checkNormalization(xGrid, groundPsi);
+    const nodes = countNodes(groundPsi);
 
     assert(nodes === 0, `Separation ${sep}nm: Ground state has ${nodes} nodes, expected 0`);
 
@@ -385,7 +393,7 @@ function testVaryingWellSeparation() {
       `Separation ${sep}nm: Normalization error ${normError.toExponential(2)}`,
     );
 
-    console.log(`  ✓ Separation ${sep}nm: E₀ = ${energies[0].toFixed(4)} eV, ${energies.length} states`);
+    console.log(`  ✓ Separation ${sep}nm: E₀ = ${defined(energies[0]).toFixed(4)} eV, ${energies.length} states`);
   }
 }
 
@@ -406,8 +414,8 @@ function testSingleWellLimit() {
 
   for (let n = 1; n <= 5; n++) {
     // The multi-well potential is 0 inside and V₀ outside; solveFiniteSquareWell uses −V₀ and 0
-    const expectedEnergy = (exact.energies[n - 1]! + V0) / EV_TO_JOULES;
-    const actualEnergy = energies[n - 1];
+    const expectedEnergy = (defined(exact.energies[n - 1]) + V0) / EV_TO_JOULES;
+    const actualEnergy = defined(energies[n - 1]);
     const relError = Math.abs((actualEnergy - expectedEnergy) / expectedEnergy);
 
     // 2 %: the step edges are sampled on the grid, which shifts the effective width by up to dx
@@ -419,7 +427,7 @@ function testSingleWellLimit() {
 
   // Check node counts
   for (let i = 0; i < 5; i++) {
-    const nodes = countNodes(wavefunctions[i]);
+    const nodes = countNodes(defined(wavefunctions[i]));
     assert(nodes === i, `State ${i}: Expected ${i} nodes, found ${nodes}`);
   }
 
@@ -439,8 +447,9 @@ function testManyWellsExtreme() {
 
   // Check first 5 states
   for (let i = 0; i < 5; i++) {
-    const norm = checkNormalization(xGrid, wavefunctions[i]);
-    const nodes = countNodes(wavefunctions[i]);
+    const psi = defined(wavefunctions[i]);
+    const norm = checkNormalization(xGrid, psi);
+    const nodes = countNodes(psi);
     const normError = Math.abs(norm - 1.0);
 
     assert(nodes === i, `State ${i}: Expected ${i} nodes, found ${nodes}`);
@@ -471,12 +480,16 @@ function testGridConvergence() {
 
   // Check that ground state energy converges
   for (let i = 0; i < gridSizes.length - 1; i++) {
-    const relChange = Math.abs((energies[i + 1][0] - energies[i][0]) / energies[i][0]);
+    const ePrev = defined(defined(energies[i])[0]);
+    const eNext = defined(defined(energies[i + 1])[0]);
+    const relChange = Math.abs((eNext - ePrev) / ePrev);
     console.log(`  Grid ${gridSizes[i]} → ${gridSizes[i + 1]}: ΔE₀ = ${(relChange * 100).toFixed(4)}%`);
   }
 
   // Last two grids should agree to better than 0.5%
-  const finalChange = Math.abs((energies[3][0] - energies[2][0]) / energies[2][0]);
+  const e2 = defined(defined(energies[2])[0]);
+  const e3 = defined(defined(energies[3])[0]);
+  const finalChange = Math.abs((e3 - e2) / e2);
   assert(finalChange < 0.005, `Grid convergence: Final change ${(finalChange * 100).toFixed(4)}% exceeds 0.5%`);
 
   console.log("  ✓ Grid convergence: Ground state energy stable to <0.5%");
@@ -499,9 +512,10 @@ function testPhysicalEnergyBounds() {
     const { energies } = result;
 
     for (let i = 0; i < energies.length; i++) {
+      const energy = defined(energies[i]);
       assert(
-        energies[i] >= 0 && energies[i] <= config.depth,
-        `${config.nWells} wells: State ${i} energy ${energies[i]} eV outside bounds [0, ${config.depth}]`,
+        energy >= 0 && energy <= config.depth,
+        `${config.nWells} wells: State ${i} energy ${energy} eV outside bounds [0, ${config.depth}]`,
       );
     }
 
@@ -522,7 +536,7 @@ function testSymmetryProperties() {
   const midIndex = Math.floor(xGrid.length / 2);
 
   for (let state = 0; state < Math.min(6, wavefunctions.length); state++) {
-    const psi = wavefunctions[state];
+    const psi = defined(wavefunctions[state]);
 
     // Check symmetry by comparing left and right halves
     let symSum = 0;
@@ -534,8 +548,10 @@ function testSymmetryProperties() {
       const rightIdx = midIndex + i;
 
       if (leftIdx >= 0 && rightIdx < psi.length) {
-        symSum += Math.abs(psi[leftIdx] - psi[rightIdx]);
-        asymSum += Math.abs(psi[leftIdx] + psi[rightIdx]);
+        const leftVal = defined(psi[leftIdx]);
+        const rightVal = defined(psi[rightIdx]);
+        symSum += Math.abs(leftVal - rightVal);
+        asymSum += Math.abs(leftVal + rightVal);
         count++;
       }
     }
