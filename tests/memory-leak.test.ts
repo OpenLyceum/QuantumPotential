@@ -16,6 +16,7 @@ import { Dialog } from "scenerystack/sim";
 import { RectangularPushButton } from "scenerystack/sun";
 import { describe, expect, it } from "vitest";
 import { SuperpositionType } from "../src/common/model/SuperpositionType.js";
+import { QuantumPotentialScreenSummaryContent } from "../src/common/view/accessibility/QuantumPotentialScreenSummaryContent.js";
 import { SuperpositionDialog } from "../src/common/view/SuperpositionDialog.js";
 import stringManager from "../src/i18n/StringManager.js";
 import { IntroModel } from "../src/intro/model/IntroModel.js";
@@ -66,6 +67,14 @@ describeDisposalLeaks([
     name: "SuperpositionDialog",
     create: () => new SuperpositionDialog(superpositionModel, SuperpositionType.PSI_I_PSI_J),
     keepAlive: () => [superpositionModel, stringManager.superpositionDialogTitleStringProperty],
+  },
+  {
+    name: "QuantumPotentialScreenSummaryContent",
+    create: () =>
+      new QuantumPotentialScreenSummaryContent(superpositionModel, {
+        screenDescriptionStringProperty: stringManager.getScreenSummaryDescriptions().oneWellStringProperty,
+      }),
+    keepAlive: () => [superpositionModel, stringManager.getScreenSummaryDescriptions().oneWellStringProperty],
   },
 ]);
 
