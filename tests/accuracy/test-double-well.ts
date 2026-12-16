@@ -35,6 +35,7 @@
 
 import { solveDoubleSquareWellAnalytical } from "../../src/common/model/analytical-solutions/double-square-well.ts";
 import QuantumConstants from "../../src/common/model/QuantumConstants.ts";
+import { defined } from "../../src/common/utils/defined.ts";
 
 // Physical constants
 const { HBAR, ELECTRON_MASS, EV_TO_JOULES, NM_TO_M } = QuantumConstants;
@@ -127,8 +128,10 @@ function detectParity(x: number[], psi: number[]): "even" | "odd" | "mixed" {
     const leftIdx = psi.length - 1 - rightIdx;
 
     if (leftIdx >= 0 && rightIdx < psi.length) {
-      symDiff += Math.abs(psi[leftIdx] - psi[rightIdx]);
-      antiDiff += Math.abs(psi[leftIdx] + psi[rightIdx]);
+      const leftVal = defined(psi[leftIdx]);
+      const rightVal = defined(psi[rightIdx]);
+      symDiff += Math.abs(leftVal - rightVal);
+      antiDiff += Math.abs(leftVal + rightVal);
       count++;
     }
   }
@@ -155,7 +158,7 @@ function detectParity(x: number[], psi: number[]): "even" | "odd" | "mixed" {
 function countNodes(psi: number[]): number {
   let nodes = 0;
   for (let i = 1; i < psi.length; i++) {
-    if (psi[i] * psi[i - 1] < 0) {
+    if (defined(psi[i]) * defined(psi[i - 1]) < 0) {
       nodes++;
     }
   }
@@ -166,7 +169,7 @@ function countNodes(psi: number[]): number {
  * Check normalization of wavefunction
  */
 function checkNormalization(x: number[], psi: number[]): number {
-  const dx = x[1] - x[0];
+  const dx = defined(x[1]) - defined(x[0]);
   let norm = 0;
   for (const val of psi) {
     norm += val * val * dx;
@@ -197,16 +200,17 @@ function checkEdgeDecay(
 
   // Find points at ±Louter
   for (let i = 0; i < x.length; i++) {
-    if (Math.abs(x[i] + Louter) < Math.abs(x[leftBoundaryIdx] + Louter)) {
+    const xi = defined(x[i]);
+    if (Math.abs(xi + Louter) < Math.abs(defined(x[leftBoundaryIdx]) + Louter)) {
       leftBoundaryIdx = i;
     }
-    if (Math.abs(x[i] - Louter) < Math.abs(x[rightBoundaryIdx] - Louter)) {
+    if (Math.abs(xi - Louter) < Math.abs(defined(x[rightBoundaryIdx]) - Louter)) {
       rightBoundaryIdx = i;
     }
   }
 
-  const leftDecay = Math.abs(psi[0]) / maxPsi;
-  const rightDecay = Math.abs(psi[psi.length - 1]) / maxPsi;
+  const leftDecay = Math.abs(defined(psi[0])) / maxPsi;
+  const rightDecay = Math.abs(defined(psi[psi.length - 1])) / maxPsi;
 
   // For states near the continuum (E/V₀ > 0.8), use relaxed tolerance
   let tolerance = EDGE_TOLERANCE;
@@ -262,10 +266,10 @@ function checkDerivativeContinuity(
  * Check orthogonality between two wavefunctions
  */
 function checkOrthogonality(x: number[], psi1: number[], psi2: number[]): number {
-  const dx = x[1] - x[0];
+  const dx = defined(x[1]) - defined(x[0]);
   let overlap = 0;
   for (let i = 0; i < psi1.length; i++) {
-    overlap += psi1[i] * psi2[i] * dx;
+    overlap += defined(psi1[i]) * defined(psi2[i]) * dx;
   }
   return Math.abs(overlap);
 }
@@ -277,7 +281,7 @@ function checkContinuity(x: number[], psi: number[], position: number): number {
   // Find indices closest to position
   let idx = 0;
   for (let i = 0; i < x.length; i++) {
-    if (Math.abs(x[i] - position) < Math.abs(x[idx] - position)) {
+    if (Math.abs(defined(x[i]) - position) < Math.abs(defined(x[idx]) - position)) {
       idx = i;
     }
   }
@@ -287,8 +291,10 @@ function checkContinuity(x: number[], psi: number[], position: number): number {
   }
 
   // Check continuity by comparing derivative change
-  const leftDeriv = (psi[idx] - psi[idx - 1]) / (x[idx] - x[idx - 1]);
-  const rightDeriv = (psi[idx + 1] - psi[idx]) / (x[idx + 1] - x[idx]);
+  const psiIdx = defined(psi[idx]);
+  const xIdx = defined(x[idx]);
+  const leftDeriv = (psiIdx - defined(psi[idx - 1])) / (xIdx - defined(x[idx - 1]));
+  const rightDeriv = (defined(psi[idx + 1]) - psiIdx) / (defined(x[idx + 1]) - xIdx);
 
   // Return relative change in derivative (0 = perfectly continuous)
   const avgDeriv = (Math.abs(leftDeriv) + Math.abs(rightDeriv)) / 2;
@@ -307,16 +313,17 @@ function checkLocalization(
   Linner: number,
   Louter: number,
 ): { inWells: number; total: number; ratio: number } {
-  const dx = x[1] - x[0];
+  const dx = defined(x[1]) - defined(x[0]);
   let probInWells = 0;
   let probTotal = 0;
 
   for (let i = 0; i < x.length; i++) {
-    const prob = psi[i] * psi[i] * dx;
+    const psiVal = defined(psi[i]);
+    const prob = psiVal * psiVal * dx;
     probTotal += prob;
 
     // Check if in wells (not in barrier or outside)
-    const absX = Math.abs(x[i]);
+    const absX = Math.abs(defined(x[i]));
     const inWell = absX >= Linner && absX <= Louter;
     if (inWell) {
       probInWells += prob;
@@ -379,7 +386,7 @@ try {
 
   let nodeErrors = 0;
   for (let i = 0; i < result.energies.length; i++) {
-    const nodes = countNodes(result.wavefunctions[i]);
+    const nodes = countNodes(defined(result.wavefunctions[i]));
     // Ground state should have 0 nodes, first excited 1 node, etc.
     if (nodes !== i) {
       console.error(`  State ${i}: expected ${i} nodes, got ${nodes}`);
@@ -409,7 +416,7 @@ try {
   for (let i = 0; i < result.energies.length; i++) {
     const edgeInfo = checkEdgeDecay(
       result.xGrid,
-      result.wavefunctions[i],
+      defined(result.wavefunctions[i]),
       result.Louter,
       result.energies[i],
       0.5, // well depth in eV
@@ -444,7 +451,7 @@ try {
 
   let normErrors = 0;
   for (let i = 0; i < result.energies.length; i++) {
-    const norm = checkNormalization(result.xGrid, result.wavefunctions[i]);
+    const norm = checkNormalization(result.xGrid, defined(result.wavefunctions[i]));
     if (Math.abs(norm - 1.0) > NORMALIZATION_TOLERANCE) {
       console.error(`  State ${i}: normalization = ${norm.toFixed(6)} (should be ~1.0)`);
       normErrors++;
@@ -473,15 +480,14 @@ try {
 
   for (let i = 1; i < result.energies.length; i++) {
     const tolerance = 1e-10;
-    assert(
-      result.energies[i] >= result.energies[i - 1] - tolerance,
-      `E[${i}] = ${result.energies[i].toFixed(6)} should be >= E[${i - 1}] = ${result.energies[i - 1].toFixed(6)}`,
-    );
+    const eCur = defined(result.energies[i]);
+    const ePrev = defined(result.energies[i - 1]);
+    assert(eCur >= ePrev - tolerance, `E[${i}] = ${eCur.toFixed(6)} should be >= E[${i - 1}] = ${ePrev.toFixed(6)}`);
   }
 
   console.log(`  ✓ All ${result.energies.length} energies are monotonically increasing`);
-  console.log(`  ✓ Ground state: ${result.energies[0].toFixed(6)} eV`);
-  console.log(`  ✓ Highest state: ${result.energies[result.energies.length - 1].toFixed(6)} eV`);
+  console.log(`  ✓ Ground state: ${defined(result.energies[0]).toFixed(6)} eV`);
+  console.log(`  ✓ Highest state: ${defined(result.energies[result.energies.length - 1]).toFixed(6)} eV`);
   console.log("  ✓ Test PASSED\n");
 } catch (error) {
   console.error(`  ✗ Test FAILED: ${error}\n`);
@@ -500,9 +506,9 @@ try {
 
   let derivErrors = 0;
   for (let i = 0; i < result.energies.length; i++) {
-    const parity = detectParity(result.xGrid, result.wavefunctions[i]) as "even" | "odd";
+    const parity = detectParity(result.xGrid, defined(result.wavefunctions[i])) as "even" | "odd";
     const derivError = checkDerivativeContinuity(
-      result.energies[i] * EV_TO_JOULES,
+      defined(result.energies[i]) * EV_TO_JOULES,
       parity,
       result.Linner,
       result.wellWidth,
@@ -542,23 +548,23 @@ try {
 
     // Verify all states are valid (energy convention: well at V=0, barrier at V=V₀)
     for (let i = 0; i < result.energies.length; i++) {
+      const energy = defined(result.energies[i]);
       assert(
-        result.energies[i] > 0 && result.energies[i] < wellDepth,
-        `State ${i} energy ${result.energies[i].toFixed(6)} should be bound (0 < E < ${wellDepth})`,
+        energy > 0 && energy < wellDepth,
+        `State ${i} energy ${energy.toFixed(6)} should be bound (0 < E < ${wellDepth})`,
       );
     }
 
     console.log(
-      `  w=${width.toFixed(1)} nm: ${result.energies.length} states, E_0=${result.energies[0].toFixed(6)} eV`,
+      `  w=${width.toFixed(1)} nm: ${result.energies.length} states, E_0=${defined(result.energies[0]).toFixed(6)} eV`,
     );
   }
 
   // Wider wells should support more states
   for (let i = 1; i < statesCounts.length; i++) {
-    assert(
-      statesCounts[i] >= statesCounts[i - 1],
-      `Wider wells should support more or equal states: ${statesCounts[i]} >= ${statesCounts[i - 1]}`,
-    );
+    const curCount = defined(statesCounts[i]);
+    const prevCount = defined(statesCounts[i - 1]);
+    assert(curCount >= prevCount, `Wider wells should support more or equal states: ${curCount} >= ${prevCount}`);
   }
 
   console.log("  ✓ State count increases (or stays same) with well width");
@@ -582,16 +588,15 @@ try {
     statesCounts.push(result.energies.length);
 
     console.log(
-      `  V₀=${depth.toFixed(1)} eV: ${result.energies.length} states, E_0=${result.energies[0].toFixed(6)} eV`,
+      `  V₀=${depth.toFixed(1)} eV: ${result.energies.length} states, E_0=${defined(result.energies[0]).toFixed(6)} eV`,
     );
   }
 
   // Deeper wells should support more states
   for (let i = 1; i < statesCounts.length; i++) {
-    assert(
-      statesCounts[i] >= statesCounts[i - 1],
-      `Deeper wells should support more or equal states: ${statesCounts[i]} >= ${statesCounts[i - 1]}`,
-    );
+    const curCount = defined(statesCounts[i]);
+    const prevCount = defined(statesCounts[i - 1]);
+    assert(curCount >= prevCount, `Deeper wells should support more or equal states: ${curCount} >= ${prevCount}`);
   }
 
   console.log("  ✓ State count increases (or stays same) with well depth");
@@ -614,7 +619,7 @@ try {
     const result = solveDoubleWell(2.0, 0.5, barrier, 1.0, 20, 1000);
 
     if (result.energies.length >= 2) {
-      const splitting = Math.abs(result.energies[1] - result.energies[0]);
+      const splitting = Math.abs(defined(result.energies[1]) - defined(result.energies[0]));
       splittings.push(splitting);
       console.log(
         `  barrier=${barrier.toFixed(1)} nm: ${result.energies.length} states, splitting=${splitting.toExponential(3)} eV`,
@@ -624,10 +629,12 @@ try {
 
   // Energy splitting should decrease with barrier width (exponentially)
   for (let i = 1; i < splittings.length; i++) {
-    if (splittings[i - 1] > 1e-9 && splittings[i] > 1e-12) {
+    const curSplitting = defined(splittings[i]);
+    const prevSplitting = defined(splittings[i - 1]);
+    if (prevSplitting > 1e-9 && curSplitting > 1e-12) {
       assert(
-        splittings[i] <= splittings[i - 1],
-        `Splitting should decrease with barrier width: ${splittings[i].toExponential(3)} <= ${splittings[i - 1].toExponential(3)}`,
+        curSplitting <= prevSplitting,
+        `Splitting should decrease with barrier width: ${curSplitting.toExponential(3)} <= ${prevSplitting.toExponential(3)}`,
       );
     }
   }
@@ -661,20 +668,20 @@ try {
 
   // Check that wider well → lower energies
   for (let i = 0; i < Math.min(5, minStates); i++) {
-    const widerLower = widerResult.energies[i] < baseResult.energies[i];
-    const narrowerHigher = narrowerResult.energies[i] > baseResult.energies[i];
+    const baseEnergy = defined(baseResult.energies[i]);
+    const widerEnergy = defined(widerResult.energies[i]);
+    const narrowerEnergy = defined(narrowerResult.energies[i]);
+    const widerLower = widerEnergy < baseEnergy;
+    const narrowerHigher = narrowerEnergy > baseEnergy;
 
-    assert(
-      widerLower,
-      `Wider well should give lower E[${i}]: ${widerResult.energies[i].toFixed(6)} < ${baseResult.energies[i].toFixed(6)}`,
-    );
+    assert(widerLower, `Wider well should give lower E[${i}]: ${widerEnergy.toFixed(6)} < ${baseEnergy.toFixed(6)}`);
     assert(
       narrowerHigher,
-      `Narrower well should give higher E[${i}]: ${narrowerResult.energies[i].toFixed(6)} > ${baseResult.energies[i].toFixed(6)}`,
+      `Narrower well should give higher E[${i}]: ${narrowerEnergy.toFixed(6)} > ${baseEnergy.toFixed(6)}`,
     );
 
-    const changeWider = ((widerResult.energies[i] - baseResult.energies[i]) / baseResult.energies[i]) * 100;
-    const changeNarrower = ((narrowerResult.energies[i] - baseResult.energies[i]) / baseResult.energies[i]) * 100;
+    const changeWider = ((widerEnergy - baseEnergy) / baseEnergy) * 100;
+    const changeNarrower = ((narrowerEnergy - baseEnergy) / baseEnergy) * 100;
 
     console.log(`    E[${i}]: wider ${changeWider.toFixed(2)}%, narrower ${changeNarrower.toFixed(2)}%`);
   }
@@ -709,8 +716,9 @@ try {
 
   // Check energy changes are small and consistent
   for (let i = 0; i < Math.min(5, minStates); i++) {
-    const changeDeeper = ((deeperResult.energies[i] - baseResult.energies[i]) / baseResult.energies[i]) * 100;
-    const changeShallower = ((shallowerResult.energies[i] - baseResult.energies[i]) / baseResult.energies[i]) * 100;
+    const baseEnergy = defined(baseResult.energies[i]);
+    const changeDeeper = ((defined(deeperResult.energies[i]) - baseEnergy) / baseEnergy) * 100;
+    const changeShallower = ((defined(shallowerResult.energies[i]) - baseEnergy) / baseEnergy) * 100;
 
     // Check changes are reasonable (tightened from 20% to 15% for 5% parameter change)
     assert(Math.abs(changeDeeper) < 15, `Deeper well change should be < 15% for E[${i}]`);
@@ -746,8 +754,9 @@ try {
 
   // Check that changes are small and smooth
   for (let i = 0; i < Math.min(3, minStates); i++) {
-    const changeWider = ((widerResult.energies[i] - baseResult.energies[i]) / baseResult.energies[i]) * 100;
-    const changeNarrower = ((narrowerResult.energies[i] - baseResult.energies[i]) / baseResult.energies[i]) * 100;
+    const baseEnergy = defined(baseResult.energies[i]);
+    const changeWider = ((defined(widerResult.energies[i]) - baseEnergy) / baseEnergy) * 100;
+    const changeNarrower = ((defined(narrowerResult.energies[i]) - baseEnergy) / baseEnergy) * 100;
 
     assert(Math.abs(changeWider) < 10, `Barrier width change should be < 10% for E[${i}]`);
     assert(Math.abs(changeNarrower) < 10, `Barrier width change should be < 10% for E[${i}]`);
@@ -830,12 +839,13 @@ try {
 
   for (const gridSize of gridSizes) {
     const result = solveDoubleWell(2.0, 0.5, 1.0, 1.0, 10, gridSize);
-    groundEnergies.push(result.energies[0]);
-    console.log(`  Grid ${gridSize.toString().padStart(4)}: E_0 = ${result.energies[0].toFixed(8)} eV`);
+    const groundEnergy = defined(result.energies[0]);
+    groundEnergies.push(groundEnergy);
+    console.log(`  Grid ${gridSize.toString().padStart(4)}: E_0 = ${groundEnergy.toFixed(8)} eV`);
   }
 
   // Check convergence: final two energies should be very close
-  const finalDiff = Math.abs(groundEnergies[3] - groundEnergies[2]);
+  const finalDiff = Math.abs(defined(groundEnergies[3]) - defined(groundEnergies[2]));
   assert(finalDiff < 0.001, `Grid should converge: difference ${finalDiff} < 0.001 eV`);
 
   console.log(`  ✓ Grid convergence achieved (final difference: ${finalDiff.toExponential(3)} eV)`);
@@ -857,12 +867,10 @@ try {
   assert(result.energies.length > 0, "Should find at least 1 state even in shallow wells");
 
   for (let i = 0; i < result.energies.length; i++) {
-    assert(
-      result.energies[i] > 0 && result.energies[i] < wellDepth,
-      `State ${i} should be bound: 0 < ${result.energies[i].toFixed(6)} < ${wellDepth}`,
-    );
+    const energy = defined(result.energies[i]);
+    assert(energy > 0 && energy < wellDepth, `State ${i} should be bound: 0 < ${energy.toFixed(6)} < ${wellDepth}`);
 
-    const parity = detectParity(result.xGrid, result.wavefunctions[i]);
+    const parity = detectParity(result.xGrid, defined(result.wavefunctions[i]));
     const expectedParity = i % 2 === 0 ? "even" : "odd";
     assert(parity === expectedParity, `State ${i} should have ${expectedParity} parity`);
   }
@@ -896,17 +904,19 @@ try {
   const nodeCounts: number[] = [];
 
   for (let i = 0; i < result.energies.length; i++) {
+    const energy = defined(result.energies[i]);
+    const psi = defined(result.wavefunctions[i]);
     // Check energy bounds
-    if (result.energies[i] <= 0 || result.energies[i] >= wellDepth) {
+    if (energy <= 0 || energy >= wellDepth) {
       energyErrors++;
     }
 
     // Count nodes
-    const nodes = countNodes(result.wavefunctions[i]);
+    const nodes = countNodes(psi);
     nodeCounts.push(nodes);
 
     // Check parity based on node count (node count determines parity)
-    const parity = detectParity(result.xGrid, result.wavefunctions[i]);
+    const parity = detectParity(result.xGrid, psi);
     const expectedParity = nodes % 2 === 0 ? "even" : "odd";
     if (parity !== expectedParity) {
       console.error(`  State ${i} (${nodes} nodes): expected ${expectedParity} parity, got ${parity}`);
@@ -916,9 +926,11 @@ try {
 
   // Verify node counts are strictly increasing
   for (let i = 1; i < nodeCounts.length; i++) {
-    if (nodeCounts[i] <= nodeCounts[i - 1]) {
+    const curNodes = defined(nodeCounts[i]);
+    const prevNodes = defined(nodeCounts[i - 1]);
+    if (curNodes <= prevNodes) {
       console.error(
-        `  Node count not increasing: state ${i - 1} has ${nodeCounts[i - 1]} nodes, state ${i} has ${nodeCounts[i]} nodes`,
+        `  Node count not increasing: state ${i - 1} has ${prevNodes} nodes, state ${i} has ${curNodes} nodes`,
       );
       nodeConsistencyErrors++;
     }
@@ -934,7 +946,7 @@ try {
     `  ✓ Node counts strictly increasing: ${nodeCounts.slice(0, 5).join(", ")}${nodeCounts.length > 5 ? ", ..." : ""}`,
   );
   console.log(
-    `  ✓ Energy range: ${result.energies[0].toFixed(6)} to ${result.energies[result.energies.length - 1].toFixed(6)} eV`,
+    `  ✓ Energy range: ${defined(result.energies[0]).toFixed(6)} to ${defined(result.energies[result.energies.length - 1]).toFixed(6)} eV`,
   );
   console.log("  ✓ Test PASSED\n");
 } catch (error) {
@@ -953,7 +965,7 @@ try {
   assert(result.energies.length >= 2, "Should find at least 2 states");
 
   // Energy splitting should be very small for wide barrier
-  const splitting = Math.abs(result.energies[1] - result.energies[0]);
+  const splitting = Math.abs(defined(result.energies[1]) - defined(result.energies[0]));
   console.log(`  Found ${result.energies.length} states`);
   console.log(`  Ground state splitting: ${splitting.toExponential(4)} eV`);
 
@@ -965,12 +977,13 @@ try {
   const parities: string[] = [];
 
   for (let i = 0; i < Math.min(10, result.energies.length); i++) {
+    const energy = defined(result.energies[i]);
     // Check energy bounds
-    if (result.energies[i] <= 0 || result.energies[i] >= 0.5) {
+    if (energy <= 0 || energy >= 0.5) {
       energyErrors++;
     }
     // Check that states have definite parity (not mixed)
-    const parity = detectParity(result.xGrid, result.wavefunctions[i]);
+    const parity = detectParity(result.xGrid, defined(result.wavefunctions[i]));
     parities.push(parity);
     if (parity === "even" || parity === "odd") {
       definiteParityCount++;
@@ -1003,13 +1016,13 @@ try {
   assert(result.energies.length >= 2, "Should find at least 2 states");
 
   // Energy splitting should be larger for narrow barrier
-  const splitting = Math.abs(result.energies[1] - result.energies[0]);
+  const splitting = Math.abs(defined(result.energies[1]) - defined(result.energies[0]));
   console.log(`  Found ${result.energies.length} states`);
   console.log(`  Ground state splitting: ${splitting.toExponential(4)} eV`);
 
   // All states should still have correct properties
   for (let i = 0; i < Math.min(6, result.energies.length); i++) {
-    const parity = detectParity(result.xGrid, result.wavefunctions[i]);
+    const parity = detectParity(result.xGrid, defined(result.wavefunctions[i]));
     const expectedParity = i % 2 === 0 ? "even" : "odd";
     assert(parity === expectedParity, `State ${i} should have ${expectedParity} parity with narrow barrier`);
   }
@@ -1038,7 +1051,11 @@ try {
   // Check orthogonality of all pairs
   for (let i = 0; i < numToCheck; i++) {
     for (let j = i + 1; j < numToCheck; j++) {
-      const overlap = checkOrthogonality(result.xGrid, result.wavefunctions[i], result.wavefunctions[j]);
+      const overlap = checkOrthogonality(
+        result.xGrid,
+        defined(result.wavefunctions[i]),
+        defined(result.wavefunctions[j]),
+      );
 
       if (overlap > ORTHOGONALITY_TOLERANCE) {
         console.error(`  States ${i} and ${j}: overlap = ${overlap.toFixed(6)} (should be ~0)`);
@@ -1078,7 +1095,7 @@ try {
 
   for (let i = 0; i < numToCheck; i++) {
     for (const boundary of boundaries) {
-      const discontinuity = checkContinuity(result.xGrid, result.wavefunctions[i], boundary);
+      const discontinuity = checkContinuity(result.xGrid, defined(result.wavefunctions[i]), boundary);
 
       // Allow larger discontinuity tolerance at sharp potential changes
       const tolerance = 0.5; // 50% derivative change allowed at boundaries
@@ -1113,7 +1130,7 @@ try {
   const numToCheck = Math.min(10, result.energies.length);
 
   for (let i = 0; i < numToCheck; i++) {
-    const loc = checkLocalization(result.xGrid, result.wavefunctions[i], result.Linner, result.Louter);
+    const loc = checkLocalization(result.xGrid, defined(result.wavefunctions[i]), result.Linner, result.Louter);
 
     // At least 70% of probability should be in the wells for bound states
     const minRatio = 0.7;
@@ -1145,7 +1162,7 @@ try {
 
   let boundErrors = 0;
   for (let i = 0; i < result.energies.length; i++) {
-    const energy = result.energies[i];
+    const energy = defined(result.energies[i]);
 
     // All bound states must have E < V0 (well depth)
     if (energy <= 0 || energy >= wellDepth) {
@@ -1156,8 +1173,8 @@ try {
 
   assert(boundErrors === 0, `All ${result.energies.length} states should be properly bound (0 < E < V0)`);
   console.log(`  ✓ All ${result.energies.length} states have energies within bounds: 0 < E < ${wellDepth} eV`);
-  console.log(`  ✓ Ground state: ${result.energies[0].toFixed(6)} eV`);
-  console.log(`  ✓ Highest state: ${result.energies[result.energies.length - 1].toFixed(6)} eV`);
+  console.log(`  ✓ Ground state: ${defined(result.energies[0]).toFixed(6)} eV`);
+  console.log(`  ✓ Highest state: ${defined(result.energies[result.energies.length - 1]).toFixed(6)} eV`);
   console.log("  ✓ Test PASSED\n");
 } catch (error) {
   console.error(`  ✗ Test FAILED: ${error}\n`);
@@ -1178,7 +1195,7 @@ try {
     const result = solveDoubleWell(3.0, 0.5, barrier, 1.0, 20, 1500);
 
     if (result.energies.length >= 2) {
-      const splitting = Math.abs(result.energies[1] - result.energies[0]);
+      const splitting = Math.abs(defined(result.energies[1]) - defined(result.energies[0]));
       splittings.push(splitting);
     }
   }
@@ -1188,9 +1205,10 @@ try {
 
   let consistencyErrors = 0;
   for (let i = 0; i < splittings.length; i++) {
-    const ratio = i > 0 ? splittings[i - 1] / splittings[i] : 0;
+    const curSplitting = defined(splittings[i]);
+    const ratio = i > 0 ? defined(splittings[i - 1]) / curSplitting : 0;
     console.log(
-      `  ${barrierWidths[i].toFixed(1).padStart(16)} | ${splittings[i].toExponential(4).padStart(14)} | ${i > 0 ? ratio.toFixed(2) : "N/A"}`,
+      `  ${defined(barrierWidths[i]).toFixed(1).padStart(16)} | ${curSplitting.toExponential(4).padStart(14)} | ${i > 0 ? ratio.toFixed(2) : "N/A"}`,
     );
 
     // Splitting should decrease as barrier increases (ratio > 1)
