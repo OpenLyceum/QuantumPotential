@@ -226,8 +226,7 @@
       "potentialOffset": "Décalage du potentiel",
       "wellSeparation": "Séparation des puits",
       "numberOfWells": "Nombre de puits",
-      "electricField": "Champ électrique",
-      "coherentDisplacement": "Déplacement de l'état cohérent"
+      "electricField": "Champ électrique"
     },
     "parameterEffects": {
       "particleMass": "Modifie les niveaux d'énergie et la longueur d'onde. Les particules plus lourdes ont des énergies plus basses.",
@@ -237,8 +236,7 @@
       "potentialOffset": "Déplace tout le potentiel vers le haut ou vers le bas. Modifie les énergies absolues de tous les états.",
       "wellSeparation": "Modifie la distance entre les puits. Affecte l'effet tunnel entre les puits et le dédoublement des niveaux.",
       "numberOfWells": "Modifie le nombre de puits de la structure périodique. Davantage de puits font apparaître une structure de bandes.",
-      "electricField": "Applique un champ électrique uniforme aux puits. Incline le potentiel et produit l'effet Stark.",
-      "coherentDisplacement": "Modifie la position initiale du paquet d'ondes cohérent."
+      "electricField": "Applique un champ électrique uniforme aux puits. Incline le potentiel et produit l'effet Stark."
     },
     "units": {
       "electronMasses": "masses d'électron",

@@ -226,8 +226,7 @@
       "potentialOffset": "Desplazamiento del potencial",
       "wellSeparation": "Separación entre pozos",
       "numberOfWells": "Número de pozos",
-      "electricField": "Campo eléctrico",
-      "coherentDisplacement": "Desplazamiento del estado coherente"
+      "electricField": "Campo eléctrico"
     },
     "parameterEffects": {
       "particleMass": "Afecta los niveles de energía y la longitud de onda. Las partículas más pesadas tienen energías más bajas.",
@@ -237,8 +236,7 @@
       "potentialOffset": "Desplaza todo el potencial hacia arriba o hacia abajo. Cambia las energías absolutas de todos los estados.",
       "wellSeparation": "Cambia la distancia entre los pozos. Afecta el efecto túnel entre pozos y el desdoblamiento de los niveles.",
       "numberOfWells": "Cambia el número de pozos de la estructura periódica. Más pozos producen efectos de estructura de bandas.",
-      "electricField": "Aplica un campo eléctrico uniforme a los pozos. Inclina el potencial y produce el efecto Stark.",
-      "coherentDisplacement": "Cambia la posición inicial del paquete de ondas coherente."
+      "electricField": "Aplica un campo eléctrico uniforme a los pozos. Inclina el potencial y produce el efecto Stark."
     },
     "units": {
       "electronMasses": "masas del electrón",

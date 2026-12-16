@@ -226,8 +226,7 @@
       "potentialOffset": "Potential Offset",
       "wellSeparation": "Well Separation",
       "numberOfWells": "Number of Wells",
-      "electricField": "Electric Field",
-      "coherentDisplacement": "Coherent State Displacement"
+      "electricField": "Electric Field"
     },
     "parameterEffects": {
       "particleMass": "Affects energy levels and wavefunction wavelength. Heavier particles have lower energies.",
@@ -237,8 +236,7 @@
       "potentialOffset": "Shifts entire potential up or down. Changes absolute energy values of all states.",
       "wellSeparation": "Changes distance between wells. Affects quantum tunneling between wells and energy level splitting.",
       "numberOfWells": "Changes number of wells in periodic structure. More wells create band structure effects.",
-      "electricField": "Applies uniform electric field to wells. Creates energy tilt and Stark effect.",
-      "coherentDisplacement": "Changes the initial position of the coherent wavepacket."
+      "electricField": "Applies uniform electric field to wells. Creates energy tilt and Stark effect."
     },
     "units": {
       "electronMasses": "electron masses",
