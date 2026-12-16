@@ -288,6 +288,7 @@
     "simulationPlaying": "Simulation playing. Wavefunction evolving in time.",
     "simulationPaused": "Simulation paused.",
     "simulationReset": "Simulation reset. All parameters returned to initial values.",
+    "superpositionChangedPattern": "Superposition state changed to {{name}}. {{description}}",
     "screenSummary": {
       "currentStatePattern": "Currently exploring a {{potential}} potential well. Selected energy level {{level}} of {{total}} with energy {{energy}} electron volts.",
       "currentStateNoStatesPattern": "Currently exploring a {{potential}} potential well. No bound states found.",

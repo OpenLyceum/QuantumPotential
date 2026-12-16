@@ -288,6 +288,7 @@
     "simulationPlaying": "Simulation en cours. La fonction d'onde évolue dans le temps.",
     "simulationPaused": "Simulation en pause.",
     "simulationReset": "Simulation réinitialisée. Tous les paramètres ont repris leurs valeurs initiales.",
+    "superpositionChangedPattern": "État de superposition changé pour {{name}}. {{description}}",
     "screenSummary": {
       "currentStatePattern": "Exploration d'un puits de potentiel de type {{potential}}. Niveau d'énergie {{level}} sur {{total}} sélectionné, d'énergie {{energy}} électronvolts.",
       "currentStateNoStatesPattern": "Exploration d'un puits de potentiel de type {{potential}}. Aucun état lié trouvé.",

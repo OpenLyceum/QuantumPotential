@@ -66,7 +66,7 @@ describeDisposalLeaks([
   { name: "ManyWellsModel", create: () => new ManyWellsModel(), idempotentDispose: true },
   {
     name: "QuantumPotentialAlerter",
-    create: () => new QuantumPotentialAlerter(superpositionModel),
+    create: () => new QuantumPotentialAlerter(superpositionModel, new Node()),
     keepAlive: () => [superpositionModel],
     idempotentDispose: true,
   },

@@ -68,8 +68,8 @@ export abstract class BaseScreenView extends ScreenView {
 
     this.model = model;
 
-    // Create the alerter for accessibility announcements using global voicing utterance queue
-    this.alerter = new QuantumPotentialAlerter(model);
+    // Create the alerter for accessible context responses on this ScreenView
+    this.alerter = new QuantumPotentialAlerter(model, this);
 
     // Create the reset all button in the bottom-right corner
     this.resetButton = new ResetAllButton({
