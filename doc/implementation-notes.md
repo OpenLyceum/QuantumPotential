@@ -11,32 +11,35 @@ Fleet-wide SceneryStack conventions (bootstrap import chain, layout, lint, CI) l
 ```
 src/
 ├── main.ts, brand.ts, splash.ts, assert.ts, init.ts   # Fleet bootstrap chain (import order matters)
-├── QuantumPotentialColors.ts, QuantumPotentialNamespace.ts
+├── QuantumPotentialColors.ts, QuantumPotentialConstants.ts, QuantumPotentialNamespace.ts
 ├── i18n/                     # StringManager + strings_{en,fr,es}.json (a11y strings under "a11y")
 ├── preferences/              # QuantumPotentialPreferencesModel, QuantumPotentialPreferencesNode, quantumPotentialQueryParameters
 ├── common/
 │   ├── model/
 │   │   ├── BaseModel.ts                  # Shared Properties, lazy bound states, time evolution, queries
 │   │   ├── SingleWellModel.ts            # Intro + One Well: closed-form potentials, turning points
+│   │   ├── QuantumConstants.ts           # Re-export of root QuantumPotentialConstants.ts
 │   │   ├── ClassicalProbability.ts       # Regularized classical 1/v density
 │   │   ├── Schrodinger1DSolver.ts        # Facade: analytical if possible, else Numerov (or FGH)
 │   │   ├── PotentialFactory.ts           # WellParameters → AnalyticalSolution
 │   │   ├── PotentialFunction.ts          # PotentialType, WellParameters, result types
 │   │   ├── SingleWellParameters.ts       # Intro/One Well controls → typed SI parameters
-│   │   ├── PotentialParameterPresets.ts  # Per-potential starting values, kept across type switches
+│   │   ├── PotentialParameterPresets.ts  # Per-potential starting values, typed ReadonlyMap snapshots
 │   │   ├── LocalizedWavePacket.ts        # Spatial presets projected onto eigenstates
 │   │   ├── analytical-solutions/         # One AnalyticalSolution subclass per closed-form potential
 │   │   ├── numerov/                      # Numerov shooting solver (ported from Quantum Bound States)
 │   │   └── FGHSolver.ts                  # Developer cross-check (?numericalMethod=fgh), loaded on demand
 │   ├── view/
-│   │   ├── BaseScreenView.ts             # createStandardLayout, screen summary, PDOM order
+│   │   ├── BaseScreenView.ts             # createStandardLayout, PDOM order, info dialog
 │   │   ├── BaseChartNode.ts              # Margins, x range, model↔view transforms
 │   │   ├── {Energy,WaveFunction,Wavenumber}ChartNode.ts
 │   │   ├── StatisticsIndicator.ts        # ⟨q⟩ ± σ overlay (probability density, wavenumber)
 │   │   ├── ControlPanelNode.ts           # Energy panel + graph panel (One/Two/Many Wells)
+│   │   ├── SuperpositionDialog.ts        # Superposition editor (Escape cancels; self-disposes on exit)
+│   │   ├── ConfigurePotentialDialog.ts   # ?dev parameter dialog (deferred teardown)
 │   │   ├── chart-tools/                  # Area, derivative, curvature, zeros, classical overlay, phase
 │   │   ├── handles/                      # Drag handles on the potential curve
-│   │   ├── accessibility/                # QuantumPotentialDescriber, QuantumPotentialAlerter
+│   │   ├── accessibility/                # QuantumPotentialScreenSummaryContent, QuantumPotentialDescriber, QuantumPotentialAlerter
 │   │   └── BaseViewState.ts              # Display toggles (what is drawn), separate from the model
 │   └── utils/Logger.ts                   # The only module allowed to use console
 └── {intro,one-well,two-wells,many-wells}/  # <Screen>.ts, model/<Screen>Model.ts, view/…
@@ -68,12 +71,18 @@ the screen's own values. The ±4 nm chart range is `BaseModel.CHART_HALF_RANGE_N
 
 `boundStateResult` is `undefined` when stale, `null` when a solve found nothing, and a `BoundStateResult`
 otherwise. Each subclass calls `setupCacheInvalidation()` at the end of its constructor. It lazily links
-every parameter Property to `invalidateBoundStates()`, which clears the cache and increments
-`potentialRevisionProperty` after a 50 ms `stepTimer` debounce (so fuzz / rapid slider motion cannot
+every parameter Property to `invalidateBoundStates()`, which clears the cache and increments the internal
+`_potentialRevisionProperty` (exposed read-only as `potentialRevisionProperty: TReadOnlyProperty<number>`)
+after a 50 ms `stepTimer` debounce (so fuzz / rapid slider motion cannot
 re-solve every animation frame). Unit tests have no sim loop, so they must call
 `flushBoundStateInvalidation()` after changing parameters before querying. Every public query
 (`getBoundStates`, `getEnergyLevels`, `getWavefunctionInNmUnits`, …) solves on demand once the cache is
 cleared, so a settled burst of parameter changes costs one solve.
+
+`PotentialParameterPresets` snapshots per-potential slider values into typed `ReadonlyMap<Key, number>`
+entries across potential switches without unchecked key casts, and analytical root-finders (such as
+`finite-square-well.ts`) keep unexpected solver errors visible instead of swallowing them in broad
+`try`/`catch` blocks.
 
 Charts and handles listen to `potentialRevisionProperty` through `CoalescedUpdate`, which runs one refresh
 in a microtask after all the synchronous notifications of a change.
@@ -98,7 +107,9 @@ through its three samples.
 
 ### Units
 
-Models and solvers work in SI (m, J, kg). Conversion to nm, eV and nm^(−1/2) happens in the `…InNmUnits`
+Models and solvers work in SI (m, J, kg); physical SI constants live in root `QuantumPotentialConstants.ts`
+(re-exported at `src/common/model/QuantumConstants.ts` for existing model/view imports). Conversion to nm,
+eV and nm^(−1/2) happens in the `…InNmUnits`
 queries that views call. `timeProperty` is in femtoseconds; `step(dt)` advances it by `dt × speed`, so one
 wall-clock second is one femtosecond at normal speed. Views read the time in seconds from
 `getTimeInSeconds()` rather than converting it themselves.
@@ -119,19 +130,28 @@ closed-form coefficients for the harmonic oscillator.
   the wave-function chart on a shared x axis, with the energy and graph panels on the right and the time
   controls below. Intro builds its own simpler layout.
 - **Charts** extend `BaseChartNode` and draw only what the model returns; they never recompute physics or
-  re-derive the potential. Parameter and display-toggle changes are batched through `CoalescedUpdate` (one
+  re-derive the potential. Chart axes and labels are initialized in constructors. Parameter and display-toggle
+  changes are batched through `CoalescedUpdate` (one
   redraw per change burst, and the first draw after construction); time evolution redraws synchronously.
-  Readouts use `PatternStringProperty`, and imperatively set labels are rebuilt on `localeProperty`
-  changes, so everything follows a language switch.
+  In `EnergyChartNode`, rebuilt axes and energy-level nodes are disposed, hit-area teardown is deferred a
+  microtask so the triggering pointer/keyboard input completes cleanly under fuzz, and nested energy-level
+  updates are skipped. Readouts use `PatternStringProperty`, and imperatively set labels are rebuilt on
+  `localeProperty` changes, so everything follows a language switch.
 - **View state.** Display toggles (which parts of ψ are drawn, display mode, tools) live in the screen's
   `…ViewState`, not in the model.
 - **Handles.** Each geometric parameter is a handle declared by its anchor, its (nm, eV) point on the
   curve as a function of the parameter; `PotentialHandleNode.getValueForPoint` inverts the anchor to follow
   the pointer. A new potential only needs anchors (`PotentialHandlesLayer`).
-- **Info dialog.** Every screen has a half-size `InfoButton` beside the reset button (`BaseScreenView`). It
-  opens a dialog, built on first use, from the screen's description, key-concepts and interactions strings.
-- **Accessibility.** `QuantumPotentialDescriber` turns model state into localized sentences; `QuantumPotentialAlerter` sends live
-  announcements.
+- **Dialogs.** `SuperpositionDialog` is created on demand and self-disposes (deferred a microtask, disposing
+  its buttons and controls while stopping at pooled `RichText` leaves) on every exit; Escape, Cancel and the
+  close button all restore the original superposition values through the dialog's hide callback.
+  `ConfigurePotentialDialog` (`?dev` only) similarly defers teardown a microtask. Every screen also has a
+  half-size `InfoButton` beside the reset button (`BaseScreenView`) that opens a dialog, built on first use,
+  from the screen's description, key-concepts and interactions strings.
+- **Accessibility.** `QuantumPotentialScreenSummaryContent` (a `ScreenSummaryContent` subclass instantiated
+  in `BaseScreenView`) owns the live screen summary; `QuantumPotentialDescriber` turns model state into
+  localized sentences; `QuantumPotentialAlerter` sends live announcements. Interactive controls set
+  `accessibleName` (and `accessibleHelpText` where helpful).
 
 ## Adding a closed-form potential
 
@@ -150,14 +170,21 @@ closed-form coefficients for the harmonic oscillator.
 
 ## Testing
 
-`npm test` runs the Vitest suite (CI). `npm run test:accuracy` and the other `test:*` scripts are slower,
-hand-run solver checks; see `tests/accuracy/README.md`. The test files are listed in `AGENTS.md`.
+- `npm test` runs the Vitest suite (CI), including `tests/memory-leak.test.ts` (screen models,
+  `SuperpositionDialog` Cancel/OK/Escape cycles, and `QuantumPotentialScreenSummaryContent`).
+- `npm run test:fuzz` (`tests/fuzz/fuzz.spec.ts`) runs the Playwright pointer/keyboard fuzz smoke test.
+- `npm run test:soak` (`tests/soak/headless.soak.ts` and `tests/soak/browser.spec.ts`) runs the by-hand
+  headless and browser memory-leak soaks.
+- `npm run check:architecture` (dependency-cruiser), `npm run test:architecture` (`tests/*.node-test.ts`),
+  and `npm run check:unused` (Knip, required in CI) enforce architecture and unused-code boundaries.
+- `npm run test:accuracy` and the other `test:*` scripts are slower, hand-run solver checks; see
+  `tests/accuracy/README.md`. The full test file list is in `AGENTS.md`.
 
 ## Build and deployment
 
-`npm run build` type-checks and builds with Vite; `npm run build:single` produces one self-contained
-`dist/index.html`. CI and deployment call Baton's reusable workflows (`.github/workflows/ci.yml`,
-`deploy.yml`).
+Requires Node 26 (`engines.node` and `devEngines.runtime`). `npm run build` type-checks and builds with
+Vite; `npm run build:single` produces one self-contained `dist/index.html`. CI and deployment call Baton's
+reusable workflows (`.github/workflows/ci.yml`, `deploy.yml`).
 
 Shared controls depend on the model capabilities in `src/common/model/ScreenModels.ts`
 and the display contract in `src/common/view/BaseViewState.ts`. Concrete screen models

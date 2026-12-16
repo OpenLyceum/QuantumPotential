@@ -4,7 +4,7 @@
 
 The Quantum Bound States simulation is an interactive educational tool designed to help students visualize and understand fundamental concepts in quantum mechanics. Students can explore how quantum particles behave when confined in various potential wells, observing wave functions, probability densities, and discrete energy levels in real time.
 
-This simulation solves the 1D Schrödinger equation numerically, providing accurate representations of quantum mechanical systems that are often difficult to visualize from equations alone.
+This simulation solves the 1D time-independent Schrödinger equation in real time—using closed-form analytical solutions for single-well potentials and the double square well, and a Numerov shooting solver for smooth coupled and multi-well potentials—providing accurate representations of quantum mechanical systems that are often difficult to visualize from equations alone.
 
 ## Target Audience
 
@@ -390,14 +390,8 @@ For technical issues, educational feedback, or suggestions for improvement:
 
 ## License
 
-This simulation is provided under the MIT License and is free for educational use.
+This simulation is provided under the GNU AGPL v3 (`AGPL-3.0-or-later`) license and is free for educational use.
 
 ## Acknowledgments
 
 This simulation was inspired by PhET Interactive Simulations, particularly their Quantum Bound States simulation, which has been a valuable educational resource for teaching quantum mechanics to students worldwide.
-
----
-
-**Document Version**: 1.0
-**Last Updated**: November 2024
-**Author**: Martin Veillette
