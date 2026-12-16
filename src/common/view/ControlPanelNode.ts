@@ -532,7 +532,7 @@ export class ControlPanelNode {
         enabledProperty: waveFunctionModeProperty,
 
         // PDOM
-        labelContent: a11y.controls.showRealPartStringProperty,
+        accessibleName: a11y.controls.showRealPartStringProperty,
         accessibleHelpText: a11y.controls.showRealPartHelpStringProperty,
       },
     );
@@ -548,7 +548,7 @@ export class ControlPanelNode {
         enabledProperty: waveFunctionModeProperty,
 
         // PDOM
-        labelContent: a11y.controls.showImaginaryPartStringProperty,
+        accessibleName: a11y.controls.showImaginaryPartStringProperty,
         accessibleHelpText: a11y.controls.showImaginaryPartHelpStringProperty,
       },
     );
@@ -564,7 +564,7 @@ export class ControlPanelNode {
         enabledProperty: waveFunctionModeProperty,
 
         // PDOM
-        labelContent: a11y.controls.showMagnitudeStringProperty,
+        accessibleName: a11y.controls.showMagnitudeStringProperty,
         accessibleHelpText: a11y.controls.showMagnitudeHelpStringProperty,
       },
     );
@@ -607,7 +607,7 @@ export class ControlPanelNode {
       enabledProperty: phaseEnabledProperty,
 
       // PDOM
-      labelContent: a11y.controls.showPhaseStringProperty,
+      accessibleName: a11y.controls.showPhaseStringProperty,
       accessibleHelpText: a11y.controls.showPhaseHelpStringProperty,
     });
 
