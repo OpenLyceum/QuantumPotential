@@ -165,6 +165,7 @@ export class IntroControlPanelNode extends Node {
     ];
 
     const potentialComboBox = new ComboBox(this.model.potentialTypeProperty, potentialItems, listBoxParent, {
+      accessibleName: stringManager.getA11yStrings().controls.potentialTypeStringProperty,
       xMargin: 8,
       yMargin: 6,
       cornerRadius: 4,

@@ -1,6 +1,6 @@
 /** Configure a superposition and preview its time-zero wave function. */
 
-import { NumberProperty, type TReadOnlyProperty } from "scenerystack/axon";
+import { NumberProperty, PatternStringProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { Dimension2, Range, toFixed } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import {
@@ -16,7 +16,6 @@ import {
   Text,
   VBox,
 } from "scenerystack/scenery";
-import { PhetFont } from "scenerystack/scenery-phet";
 import { Dialog } from "scenerystack/sim";
 import { HSlider, RectangularPushButton } from "scenerystack/sun";
 import stringManager from "../../i18n/StringManager.js";
@@ -30,6 +29,7 @@ import type { SuperpositionConfig } from "../model/SuperpositionType.js";
 import { SuperpositionType } from "../model/SuperpositionType.js";
 import { FLAT_PANEL_PUSH_BUTTON_OPTIONS } from "../QuantumPotentialButtonOptions.js";
 import { defined } from "../utils/defined.js";
+import { CONTROL_FONTS, DIALOG_LAYOUT } from "./QuantumPotentialLayoutConstants.js";
 
 type SuperpositionModel = SuperpositionScreenModel;
 
@@ -63,15 +63,15 @@ export class SuperpositionDialog {
 
     this.content = this.createContent(model.getBoundStates());
     this.title = new Text(stringManager.superpositionDialogTitleStringProperty, {
-      font: new PhetFont({ size: 18, weight: "bold" }),
+      font: CONTROL_FONTS.DIALOG_TITLE,
       fill: QuantumPotentialColors.textFillProperty,
     });
     this.dialog = new Dialog(this.content, {
       title: this.title,
       accessibleName: stringManager.superpositionDialogTitleStringProperty,
-      xSpacing: 18,
-      ySpacing: 14,
-      cornerRadius: 8,
+      xSpacing: DIALOG_LAYOUT.X_SPACING,
+      ySpacing: DIALOG_LAYOUT.Y_SPACING,
+      cornerRadius: DIALOG_LAYOUT.CORNER_RADIUS,
       fill: QuantumPotentialColors.controlPanelBackgroundColorProperty,
       stroke: QuantumPotentialColors.controlPanelStrokeColorProperty,
       closeButtonColor: QuantumPotentialColors.textFillProperty,
@@ -166,17 +166,20 @@ export class SuperpositionDialog {
     };
     const presetButton = (label: TReadOnlyProperty<string>, type: SuperpositionType | "all", listener: () => void) => {
       const indicator = new Text(stringManager.selectedPresetMarkStringProperty, {
-        font: new PhetFont(12),
+        font: CONTROL_FONTS.LABEL,
         fill: QuantumPotentialColors.energyLevelSelectedProperty,
       });
       indicator.opacity = selectedPreset === type ? 1 : 0;
       presetIndicators.set(type, indicator);
-      return new HBox({ spacing: 4, children: [indicator, this.createButton(label, listener)] });
+      return new HBox({
+        spacing: DIALOG_LAYOUT.LABEL_SPACING,
+        children: [indicator, this.createButton(label, listener)],
+      });
     };
 
     const preview = this.createPreview(boundStates);
     const updatePreview = preview.update;
-    const customControls = new VBox({ spacing: 10, align: "left", children: [] });
+    const customControls = new VBox({ spacing: DIALOG_LAYOUT.CONTROL_SPACING, align: "left", children: [] });
 
     const updateConfig = () => {
       if (syncingCoefficients) {
@@ -207,8 +210,8 @@ export class SuperpositionDialog {
       this.amplitudeProperties.push(amplitudeProperty);
       this.phaseProperties.push(phaseProperty);
 
-      const amplitudeText = new Text("", { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty });
-      const phaseText = new Text("", { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty });
+      const amplitudeText = new Text("", { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.textFillProperty });
+      const phaseText = new Text("", { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.textFillProperty });
       amplitudeProperty.link((value) => {
         amplitudeText.string = toFixed(value, 2);
       });
@@ -218,18 +221,30 @@ export class SuperpositionDialog {
       amplitudeProperty.lazyLink(updateConfig);
       phaseProperty.lazyLink(updateConfig);
 
+      const pattern = stringManager.getA11yStrings().controls.coefficientNamePatternStringProperty;
+      const amplitudeNameProperty = new PatternStringProperty(pattern, {
+        index: i,
+        parameter: stringManager.amplitudeStringProperty,
+      });
+      const phaseNameProperty = new PatternStringProperty(pattern, {
+        index: i,
+        parameter: stringManager.phaseStringProperty,
+      });
+      amplitudeProperty.addDisposable(amplitudeNameProperty);
+      phaseProperty.addDisposable(phaseNameProperty);
+
       rows.push([
-        new RichText(`ψ<sub>${i}</sub>`, { font: new PhetFont(13), fill: QuantumPotentialColors.textFillProperty }),
+        new RichText(`ψ<sub>${i}</sub>`, { font: CONTROL_FONTS.STATE, fill: QuantumPotentialColors.textFillProperty }),
         new HSlider(amplitudeProperty, defined(amplitudeProperty.range), {
           trackSize: new Dimension2(145, 4),
-          thumbSize: new Dimension2(13, 24),
-          accessibleName: `ψ${i} ${stringManager.amplitudeStringProperty.value}`,
+          thumbSize: DIALOG_LAYOUT.THUMB_SIZE,
+          accessibleName: amplitudeNameProperty,
         }),
         amplitudeText,
         new HSlider(phaseProperty, defined(phaseProperty.range), {
           trackSize: new Dimension2(100, 4),
-          thumbSize: new Dimension2(13, 24),
-          accessibleName: `ψ${i} ${stringManager.phaseStringProperty.value}`,
+          thumbSize: DIALOG_LAYOUT.THUMB_SIZE,
+          accessibleName: phaseNameProperty,
         }),
         phaseText,
       ]);
@@ -249,24 +264,24 @@ export class SuperpositionDialog {
     for (let page = 0; page < pageCount; page++) {
       const header: (Node | null)[] = [
         new Text(stringManager.stateStringProperty, {
-          font: new PhetFont(12),
+          font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.labelFillProperty,
         }),
         new Text(stringManager.amplitudeStringProperty, {
-          font: new PhetFont(12),
+          font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.labelFillProperty,
         }),
         null,
         new Text(stringManager.phaseStringProperty, {
-          font: new PhetFont(12),
+          font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.labelFillProperty,
         }),
         null,
       ];
       pages.push(
         new GridBox({
-          xSpacing: 10,
-          ySpacing: 8,
+          xSpacing: DIALOG_LAYOUT.CONTROL_SPACING,
+          ySpacing: DIALOG_LAYOUT.GRID_ROW_SPACING,
           xAlign: "left",
           rows: [
             header,
@@ -277,22 +292,22 @@ export class SuperpositionDialog {
       );
     }
 
-    const pageLabel = new Text("", { font: new PhetFont(12), fill: QuantumPotentialColors.labelFillProperty });
+    const pageLabel = new Text("", { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.labelFillProperty });
     const previousButton = this.createButton(
-      "◀",
+      stringManager.previousStringProperty,
       () => {
         pageIndex--;
         showPage();
       },
-      stringManager.previousStringProperty,
+      "◀",
     );
     const nextButton = this.createButton(
-      "▶",
+      stringManager.nextStringProperty,
       () => {
         pageIndex++;
         showPage();
       },
-      stringManager.nextStringProperty,
+      "▶",
     );
     // Shown only when the states span more than one page; dispose() must still reach them.
     this.detachableNodes.push(previousButton, pageLabel, nextButton);
@@ -308,7 +323,10 @@ export class SuperpositionDialog {
       showPage();
     }
 
-    const normalizationText = new Text("", { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty });
+    const normalizationText = new Text("", {
+      font: CONTROL_FONTS.LABEL,
+      fill: QuantumPotentialColors.textFillProperty,
+    });
     const updateNormalization = () => {
       const sum = this.amplitudeProperties.reduce((total, property) => total + property.value ** 2, 0);
       normalizationText.string = stringManager.normalizationSumStringProperty.value + toFixed(sum, 3);
@@ -346,19 +364,21 @@ export class SuperpositionDialog {
       setSelectedPreset("all");
     };
     const normalizationRow = new HBox({
-      spacing: 10,
+      spacing: DIALOG_LAYOUT.CONTROL_SPACING,
       children: [normalizationText, this.createButton(stringManager.normalizeButtonStringProperty, normalize)],
     });
 
     if (numStates > 0) {
       customControls.children = [
         new Text(stringManager.superpositionInstructionsStringProperty, {
-          font: new PhetFont(12),
+          font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.labelFillProperty,
           maxWidth: SuperpositionDialog.PREVIEW_WIDTH,
         }),
         ...pages,
-        ...(pageCount > 1 ? [new HBox({ spacing: 12, children: [previousButton, pageLabel, nextButton] })] : []),
+        ...(pageCount > 1
+          ? [new HBox({ spacing: DIALOG_LAYOUT.SECTION_SPACING, children: [previousButton, pageLabel, nextButton] })]
+          : []),
         normalizationRow,
       ];
     }
@@ -368,17 +388,17 @@ export class SuperpositionDialog {
       property: NumberProperty,
       format: (value: number) => string,
     ): Node => {
-      const valueText = new Text("", { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty });
+      const valueText = new Text("", { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.textFillProperty });
       property.link((value) => {
         valueText.string = format(value);
       });
       return new VBox({
-        spacing: 3,
+        spacing: DIALOG_LAYOUT.SLIDER_LABEL_SPACING,
         align: "left",
         children: [
-          new Text(label, { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty }),
+          new Text(label, { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.textFillProperty }),
           new HBox({
-            spacing: 6,
+            spacing: DIALOG_LAYOUT.SLIDER_VALUE_SPACING,
             children: [
               new HSlider(property, defined(property.range), {
                 trackSize: new Dimension2(140, 4),
@@ -398,7 +418,7 @@ export class SuperpositionDialog {
       range: new Range(-Math.PI, Math.PI),
     });
     const spatialRow = new HBox({
-      spacing: 14,
+      spacing: DIALOG_LAYOUT.SPATIAL_SPACING,
       visible: isSpatialPresetType(model.superpositionTypeProperty.value),
       children: [
         sliderControl(stringManager.positionNmStringProperty, locationProperty, (value) => `${toFixed(value, 2)} nm`),
@@ -412,7 +432,7 @@ export class SuperpositionDialog {
       ],
     });
     const twoLobedRow = new HBox({
-      spacing: 14,
+      spacing: DIALOG_LAYOUT.SPATIAL_SPACING,
       visible: model.superpositionTypeProperty.value === SuperpositionType.TWO_LOBED,
       children: [
         sliderControl(
@@ -459,13 +479,16 @@ export class SuperpositionDialog {
     }
 
     const displacementRow = new VBox({
-      spacing: 4,
+      spacing: DIALOG_LAYOUT.LABEL_SPACING,
       align: "left",
       children: [],
       visible: model.superpositionTypeProperty.value === SuperpositionType.COHERENT && isOneWellModel(model),
     });
     if (isOneWellModel(model)) {
-      const displacementValue = new Text("", { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty });
+      const displacementValue = new Text("", {
+        font: CONTROL_FONTS.LABEL,
+        fill: QuantumPotentialColors.textFillProperty,
+      });
       const displacementProperty = new NumberProperty(model.coherentDisplacementProperty.value, {
         range: model.coherentDisplacementProperty.range,
       });
@@ -479,11 +502,11 @@ export class SuperpositionDialog {
       });
       displacementRow.children = [
         new Text(stringManager.positionStringProperty, {
-          font: new PhetFont(12),
+          font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.textFillProperty,
         }),
         new HBox({
-          spacing: 10,
+          spacing: DIALOG_LAYOUT.CONTROL_SPACING,
           children: [
             new HSlider(displacementProperty, defined(displacementProperty.range), {
               trackSize: new Dimension2(245, 4),
@@ -530,11 +553,11 @@ export class SuperpositionDialog {
     twoLowestStatesButton.enabled = numStates >= 2;
 
     const presets = new VBox({
-      spacing: 8,
+      spacing: DIALOG_LAYOUT.PRESET_SPACING,
       align: "left",
       children: [
         new HBox({
-          spacing: 8,
+          spacing: DIALOG_LAYOUT.PRESET_SPACING,
           children: [
             twoLowestStatesButton,
             presetButton(stringManager.allStatesStringProperty, "all", allStates),
@@ -544,7 +567,7 @@ export class SuperpositionDialog {
           ],
         }),
         new HBox({
-          spacing: 8,
+          spacing: DIALOG_LAYOUT.PRESET_SPACING,
           children: [
             presetButton(stringManager.movingPacketStringProperty, SuperpositionType.MOVING_LOCALIZED, () =>
               selectPreset(SuperpositionType.MOVING_LOCALIZED),
@@ -587,7 +610,7 @@ export class SuperpositionDialog {
     const cancelButton = this.createButton(stringManager.cancelButtonStringProperty, () => this.dialog.hide());
 
     return new VBox({
-      spacing: 12,
+      spacing: DIALOG_LAYOUT.SECTION_SPACING,
       align: "left",
       children: [
         presets,
@@ -597,15 +620,15 @@ export class SuperpositionDialog {
         twoLobedRow,
         displacementRow,
         new VBox({
-          spacing: 3,
+          spacing: DIALOG_LAYOUT.SLIDER_LABEL_SPACING,
           align: "left",
           children: [
             new RichText(stringManager.superpositionEquationStringProperty, {
-              font: new PhetFont(14),
+              font: CONTROL_FONTS.CHOICE,
               fill: QuantumPotentialColors.textFillProperty,
             }),
             new RichText(stringManager.superpositionEquationHelpStringProperty, {
-              font: new PhetFont(11),
+              font: CONTROL_FONTS.CAPTION,
               fill: QuantumPotentialColors.labelFillProperty,
               maxWidth: SuperpositionDialog.PREVIEW_WIDTH,
             }),
@@ -615,17 +638,17 @@ export class SuperpositionDialog {
           ? [customControls]
           : [
               new Text(stringManager.noBoundStatesForSuperpositionStringProperty, {
-                font: new PhetFont(13),
+                font: CONTROL_FONTS.STATE,
                 fill: QuantumPotentialColors.textFillProperty,
               }),
             ]),
         new Text(stringManager.waveFunctionPreviewStringProperty, {
-          font: new PhetFont(12),
+          font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.labelFillProperty,
         }),
         preview.node,
         new HBox({
-          spacing: 16,
+          spacing: DIALOG_LAYOUT.COLUMN_SPACING,
           children: [
             this.createLegend(stringManager.realPartStringProperty, QuantumPotentialColors.wavefunctionRealProperty),
             this.createLegend(
@@ -639,7 +662,7 @@ export class SuperpositionDialog {
           ],
         }),
         new HSeparator({ stroke: QuantumPotentialColors.panelStrokeProperty }),
-        new HBox({ spacing: 12, align: "center", children: [cancelButton, okButton] }),
+        new HBox({ spacing: DIALOG_LAYOUT.SECTION_SPACING, align: "center", children: [cancelButton, okButton] }),
       ],
     });
   }
@@ -668,23 +691,23 @@ export class SuperpositionDialog {
       },
     );
     const pairSlider = (label: TReadOnlyProperty<string>, property: NumberProperty) => {
-      const value = new RichText("", { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty });
+      const value = new RichText("", { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.textFillProperty });
       property.link((index) => {
         value.string = `${stringManager.stateStringProperty.value} ${index + 1} (ψ<sub>${index}</sub>)`;
       });
       return new VBox({
-        spacing: 3,
+        spacing: DIALOG_LAYOUT.SLIDER_LABEL_SPACING,
         align: "left",
         children: [
-          new Text(label, { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty }),
+          new Text(label, { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.textFillProperty }),
           new HBox({
-            spacing: 6,
+            spacing: DIALOG_LAYOUT.SLIDER_VALUE_SPACING,
             children: [
               new HSlider(property, defined(property.range), {
                 trackSize: new Dimension2(180, 4),
                 constrainValue: Math.round,
                 keyboardStep: 1,
-                thumbSize: new Dimension2(13, 24),
+                thumbSize: DIALOG_LAYOUT.THUMB_SIZE,
                 accessibleName: label,
               }),
               value,
@@ -694,7 +717,7 @@ export class SuperpositionDialog {
       });
     };
     const node = new HBox({
-      spacing: 16,
+      spacing: DIALOG_LAYOUT.COLUMN_SPACING,
       visible: numStates >= 2 && model.superpositionTypeProperty.value === SuperpositionType.PSI_I_PSI_J,
       children: [
         pairSlider(stringManager.firstStateStringProperty, firstStateProperty),
@@ -748,23 +771,19 @@ export class SuperpositionDialog {
 
   private createLegend(label: TReadOnlyProperty<string>, color: TReadOnlyProperty<Color>): Node {
     return new HBox({
-      spacing: 5,
+      spacing: DIALOG_LAYOUT.LEGEND_SPACING,
       children: [
         new Line(0, 0, 18, 0, { stroke: color, lineWidth: 2 }),
-        new Text(label, { font: new PhetFont(11), fill: QuantumPotentialColors.labelFillProperty }),
+        new Text(label, { font: CONTROL_FONTS.CAPTION, fill: QuantumPotentialColors.labelFillProperty }),
       ],
     });
   }
 
-  private createButton(
-    label: string | TReadOnlyProperty<string>,
-    listener: () => void,
-    accessibleName?: TReadOnlyProperty<string>,
-  ): RectangularPushButton {
+  private createButton(label: TReadOnlyProperty<string>, listener: () => void, icon?: string): RectangularPushButton {
     return new RectangularPushButton({
       ...FLAT_PANEL_PUSH_BUTTON_OPTIONS,
-      content: new Text(label, { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty }),
-      ...(accessibleName ? { accessibleName } : {}),
+      content: new Text(icon ?? label, { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.textFillProperty }),
+      accessibleName: label,
       listener,
     });
   }
@@ -787,7 +806,10 @@ export class SuperpositionDialog {
     for (const value of [-4, -2, 0, 2, 4]) {
       const x = ((value - xMinNm) / (xMaxNm - xMinNm)) * width;
       ticks.push(new Line(x, height, x, height + 5, { stroke: QuantumPotentialColors.axisProperty }));
-      const label = new Text(String(value), { font: new PhetFont(11), fill: QuantumPotentialColors.labelFillProperty });
+      const label = new Text(String(value), {
+        font: CONTROL_FONTS.CAPTION,
+        fill: QuantumPotentialColors.labelFillProperty,
+      });
       label.centerX = x;
       label.top = height + 7;
       ticks.push(label);

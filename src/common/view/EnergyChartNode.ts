@@ -3,7 +3,7 @@
  * This is the top chart in the One Well screen.
  */
 
-import { DerivedProperty } from "scenerystack/axon";
+import { DerivedProperty, PatternStringProperty } from "scenerystack/axon";
 import { AxisLine, TickLabelSet, TickMarkSet } from "scenerystack/bamboo";
 import { Range, toFixed, Vector2 } from "scenerystack/dot";
 import { localeProperty } from "scenerystack/joist";
@@ -938,6 +938,17 @@ export class EnergyChartNode extends BaseChartNode {
 
         // Create a wider invisible hit area to make the line easier to grab
         const hitAreaHeight = 5; // pixels above and below the line
+        const level = index + 1;
+        const buttonProperty = new PatternStringProperty(a11y.energyChart.levelButtonPatternStringProperty, { level });
+        const nameProperty = new PatternStringProperty(a11y.energyChart.levelNamePatternStringProperty, { level });
+        const descriptionProperty = new DerivedProperty(
+          [a11y.energyChart.levelDescriptionPatternStringProperty, localeProperty],
+          (pattern) =>
+            StringUtils.fillIn(pattern, {
+              energy: toFixed(energy, 3),
+              nodes: QuantumPotentialDescriber.describeNodes(index),
+            }),
+        );
         const hitArea = new Rectangle(x1, y - hitAreaHeight, x2 - x1, hitAreaHeight * 2, {
           fill: "transparent",
           cursor: "pointer",
@@ -945,14 +956,12 @@ export class EnergyChartNode extends BaseChartNode {
           // PDOM - make energy level selection keyboard accessible
           tagName: "button",
           ariaRole: "radio",
-          innerContent: StringUtils.fillIn(a11y.energyChart.levelButtonPatternStringProperty, { level: index + 1 }),
-          accessibleName: StringUtils.fillIn(a11y.energyChart.levelNamePatternStringProperty, { level: index + 1 }),
-          descriptionContent: StringUtils.fillIn(a11y.energyChart.levelDescriptionPatternStringProperty, {
-            energy: toFixed(energy, 3),
-            nodes: QuantumPotentialDescriber.describeNodes(index),
-          }),
+          innerContent: buttonProperty,
+          accessibleName: nameProperty,
+          descriptionContent: descriptionProperty,
           focusable: true,
         });
+        hitArea.addDisposable(buttonProperty, nameProperty, descriptionProperty);
 
         // Update aria-checked when selection changes
         const updateAriaChecked = () => {

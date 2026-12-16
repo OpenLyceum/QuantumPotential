@@ -4,6 +4,7 @@
  * non-visual feedback for state changes.
  */
 
+import { Disposable } from "scenerystack/axon";
 import { AriaLiveAnnouncer, Utterance, UtteranceQueue } from "scenerystack/utterance-queue";
 
 // Create a global utteranceQueue instance for accessibility announcements
@@ -18,11 +19,12 @@ import { QuantumPotentialDescriber } from "./QuantumPotentialDescriber.js";
 
 const a11y = stringManager.getA11yStrings();
 
-export class QuantumPotentialAlerter {
+export class QuantumPotentialAlerter extends Disposable {
   private readonly model: BaseModel;
   private debouncedAlertTimer: number | null = null;
 
   public constructor(model: BaseModel) {
+    super();
     this.model = model;
     this.setupAlerts();
   }
@@ -32,65 +34,86 @@ export class QuantumPotentialAlerter {
    */
   private setupAlerts(): void {
     // Energy level changes
-    this.model.selectedEnergyLevelIndexProperty.lazyLink((level: number) => {
-      this.alertEnergyLevelChange(level);
-    });
+    this.model.selectedEnergyLevelIndexProperty.lazyLink(
+      (level: number) => {
+        this.alertEnergyLevelChange(level);
+      },
+      { disposer: this },
+    );
 
     // Potential type changes
-    this.model.potentialTypeProperty.lazyLink((newType: PotentialType) => {
-      this.alertPotentialTypeChange(newType);
-    });
+    this.model.potentialTypeProperty.lazyLink(
+      (newType: PotentialType) => {
+        this.alertPotentialTypeChange(newType);
+      },
+      { disposer: this },
+    );
 
     // Superposition type changes
-    this.model.superpositionTypeProperty.lazyLink((newType: SuperpositionType) => {
-      this.alertSuperpositionTypeChange(newType);
-    });
+    this.model.superpositionTypeProperty.lazyLink(
+      (newType: SuperpositionType) => {
+        this.alertSuperpositionTypeChange(newType);
+      },
+      { disposer: this },
+    );
 
     // Play/pause state
-    this.model.isPlayingProperty.lazyLink((isPlaying: boolean) => {
-      this.alertPlaybackStateChange(isPlaying);
-    });
+    this.model.isPlayingProperty.lazyLink(
+      (isPlaying: boolean) => {
+        this.alertPlaybackStateChange(isPlaying);
+      },
+      { disposer: this },
+    );
 
     // Mass changes (debounced)
-    this.model.particleMassProperty.lazyLink((mass: number) => {
-      this.debouncedAlert(
-        QuantumPotentialDescriber.createParameterChangeAnnouncement(
-          "particleMass",
-          mass,
-          "electronMasses",
-          a11y.energyLevelsRecalculatedStringProperty.value,
-        ),
-        500,
-      );
-    });
+    this.model.particleMassProperty.lazyLink(
+      (mass: number) => {
+        this.debouncedAlert(
+          QuantumPotentialDescriber.createParameterChangeAnnouncement(
+            "particleMass",
+            mass,
+            "electronMasses",
+            a11y.energyLevelsRecalculatedStringProperty.value,
+          ),
+          500,
+        );
+      },
+      { disposer: this },
+    );
 
     // Width changes (debounced)
-    this.model.wellWidthProperty.lazyLink((width: number) => {
-      const numLevels = this.model.getEnergyLevels().length;
-      this.debouncedAlert(
-        QuantumPotentialDescriber.createParameterChangeAnnouncement(
-          "wellWidth",
-          width,
-          "nanometers",
-          QuantumPotentialDescriber.describeBoundStateCount(numLevels),
-        ),
-        500,
-      );
-    });
+    this.model.wellWidthProperty.lazyLink(
+      (width: number) => {
+        const numLevels = this.model.getEnergyLevels().length;
+        this.debouncedAlert(
+          QuantumPotentialDescriber.createParameterChangeAnnouncement(
+            "wellWidth",
+            width,
+            "nanometers",
+            QuantumPotentialDescriber.describeBoundStateCount(numLevels),
+          ),
+          500,
+        );
+      },
+      { disposer: this },
+    );
 
     // Depth changes (debounced)
-    this.model.wellDepthProperty.lazyLink((depth: number) => {
-      const numLevels = this.model.getEnergyLevels().length;
-      this.debouncedAlert(
-        QuantumPotentialDescriber.createParameterChangeAnnouncement(
-          "wellDepth",
-          depth,
-          "electronVolts",
-          QuantumPotentialDescriber.describeBoundStateCount(numLevels),
-        ),
-        500,
-      );
-    });
+    this.model.wellDepthProperty.lazyLink(
+      (depth: number) => {
+        const numLevels = this.model.getEnergyLevels().length;
+        this.debouncedAlert(
+          QuantumPotentialDescriber.createParameterChangeAnnouncement(
+            "wellDepth",
+            depth,
+            "electronVolts",
+            QuantumPotentialDescriber.describeBoundStateCount(numLevels),
+          ),
+          500,
+        );
+      },
+      { disposer: this },
+    );
   }
 
   /**
@@ -165,12 +188,16 @@ export class QuantumPotentialAlerter {
   }
 
   /**
-   * Clean up timers when disposing.
+   * Cancel any queued timer. The Axon disposer unlinks all seven model listeners.
    */
-  public dispose(): void {
+  public override dispose(): void {
+    if (this.isDisposed) {
+      return;
+    }
     if (this.debouncedAlertTimer !== null) {
       clearTimeout(this.debouncedAlertTimer);
       this.debouncedAlertTimer = null;
     }
+    super.dispose();
   }
 }

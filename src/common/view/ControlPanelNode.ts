@@ -10,7 +10,7 @@
 import { DerivedProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { Dimension2 } from "scenerystack/dot";
 import { Color, HBox, Line, Node, Text, VBox } from "scenerystack/scenery";
-import { PhetFont, SpectrumNode } from "scenerystack/scenery-phet";
+import { SpectrumNode } from "scenerystack/scenery-phet";
 import {
   Checkbox,
   ComboBox,
@@ -31,21 +31,18 @@ import { QuantumPotentialDescriber } from "./accessibility/QuantumPotentialDescr
 import type { BaseViewState } from "./BaseViewState.js";
 import { phaseToReversedTwilight } from "./chart-tools/PhaseColormap.js";
 import { EnergyLevelControl } from "./EnergyLevelControl.js";
+import { CONTROL_FONTS, PANEL_LAYOUT } from "./QuantumPotentialLayoutConstants.js";
 import { PARTICLE_MASS_STEP_OPTIONS, QuantumPotentialNumberControl } from "./QuantumPotentialNumberControl.js";
 import { SuperpositionDialog } from "./SuperpositionDialog.js";
 
 const a11y = stringManager.getA11yStrings();
 
-/** Fixed width of both panels, so they line up in a column beside the charts. */
-export const CONTROL_PANEL_WIDTH = 250;
-const CONTENT_WIDTH = CONTROL_PANEL_WIDTH - 2 * 12;
-
-const TITLE_FONT = new PhetFont({ size: 14, weight: "bold" });
+const CONTENT_WIDTH = PANEL_LAYOUT.WIDTH - 2 * PANEL_LAYOUT.X_MARGIN;
 
 const COMBO_BOX_OPTIONS = {
-  xMargin: 8,
-  yMargin: 5,
-  cornerRadius: 4,
+  xMargin: PANEL_LAYOUT.COMBO_BOX_X_MARGIN,
+  yMargin: PANEL_LAYOUT.COMBO_BOX_Y_MARGIN,
+  cornerRadius: PANEL_LAYOUT.COMBO_BOX_CORNER_RADIUS,
   buttonFill: QuantumPotentialColors.controlPanelBackgroundColorProperty,
   buttonStroke: QuantumPotentialColors.controlPanelStrokeColorProperty,
   listFill: QuantumPotentialColors.controlPanelBackgroundColorProperty,
@@ -97,7 +94,7 @@ export class ControlPanelNode {
       new Checkbox(
         this.viewState.showEnergyValuesProperty,
         new Text(stringManager.valuesStringProperty, {
-          font: new PhetFont(12),
+          font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.textFillProperty,
         }),
         { ...PANEL_CHECKBOX_OPTIONS },
@@ -105,18 +102,21 @@ export class ControlPanelNode {
     ];
     energyChildren.push(...this.createParameterControls());
 
-    this.energyPanel = new QuantumPotentialPanel(new VBox({ spacing: 10, align: "left", children: energyChildren }), {
-      minWidth: CONTROL_PANEL_WIDTH,
-      maxWidth: CONTROL_PANEL_WIDTH,
-      xMargin: 12,
-      yMargin: 10,
-    });
+    this.energyPanel = new QuantumPotentialPanel(
+      new VBox({ spacing: PANEL_LAYOUT.GROUP_SPACING, align: "left", children: energyChildren }),
+      {
+        minWidth: PANEL_LAYOUT.WIDTH,
+        maxWidth: PANEL_LAYOUT.WIDTH,
+        xMargin: PANEL_LAYOUT.X_MARGIN,
+        yMargin: PANEL_LAYOUT.Y_MARGIN,
+      },
+    );
 
     this.graphPanel = new QuantumPotentialPanel(this.createGraphGroup(), {
-      minWidth: CONTROL_PANEL_WIDTH,
-      maxWidth: CONTROL_PANEL_WIDTH,
-      xMargin: 12,
-      yMargin: 10,
+      minWidth: PANEL_LAYOUT.WIDTH,
+      maxWidth: PANEL_LAYOUT.WIDTH,
+      xMargin: PANEL_LAYOUT.X_MARGIN,
+      yMargin: PANEL_LAYOUT.Y_MARGIN,
       accessibleHeading: stringManager.quantumStateGraphStringProperty,
     });
   }
@@ -131,7 +131,7 @@ export class ControlPanelNode {
         value: PotentialType.INFINITE_WELL,
         createNode: () =>
           new Text(stringManager.squareInfiniteStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.INFINITE_WELL),
@@ -145,7 +145,7 @@ export class ControlPanelNode {
         value: PotentialType.FINITE_WELL,
         createNode: () =>
           new Text(stringManager.squareFiniteStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.FINITE_WELL),
@@ -157,7 +157,7 @@ export class ControlPanelNode {
         value: PotentialType.HARMONIC_OSCILLATOR,
         createNode: () =>
           new Text(stringManager.harmonicOscillatorStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.HARMONIC_OSCILLATOR),
@@ -171,7 +171,7 @@ export class ControlPanelNode {
         value: PotentialType.MORSE,
         createNode: () =>
           new Text(stringManager.morseStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.MORSE),
@@ -183,7 +183,7 @@ export class ControlPanelNode {
         value: PotentialType.POSCHL_TELLER,
         createNode: () =>
           new Text(stringManager.poschlTellerStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.POSCHL_TELLER),
@@ -197,7 +197,7 @@ export class ControlPanelNode {
         value: PotentialType.ROSEN_MORSE,
         createNode: () =>
           new Text(stringManager.rosenMorseStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.ROSEN_MORSE),
@@ -209,7 +209,7 @@ export class ControlPanelNode {
         value: PotentialType.ECKART,
         createNode: () =>
           new Text(stringManager.eckartStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.ECKART),
@@ -221,7 +221,7 @@ export class ControlPanelNode {
         value: PotentialType.ASYMMETRIC_TRIANGLE,
         createNode: () =>
           new Text(stringManager.asymmetricTriangleStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.ASYMMETRIC_TRIANGLE),
@@ -235,7 +235,7 @@ export class ControlPanelNode {
         value: PotentialType.TRIANGULAR,
         createNode: () =>
           new Text(stringManager.triangularStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.TRIANGULAR),
@@ -247,7 +247,7 @@ export class ControlPanelNode {
         value: PotentialType.COULOMB_1D,
         createNode: () =>
           new Text(stringManager.coulomb1DStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.COULOMB_1D),
@@ -259,7 +259,7 @@ export class ControlPanelNode {
         value: PotentialType.DOUBLE_SQUARE_WELL,
         createNode: () =>
           new Text(stringManager.doubleSquareWellStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.DOUBLE_SQUARE_WELL),
@@ -273,7 +273,7 @@ export class ControlPanelNode {
         value: PotentialType.DOUBLE_POSCHL_TELLER,
         createNode: () =>
           new Text(stringManager.doublePoschlTellerStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.DOUBLE_POSCHL_TELLER),
@@ -287,7 +287,7 @@ export class ControlPanelNode {
         value: PotentialType.MULTI_SQUARE_WELL,
         createNode: () =>
           new Text(stringManager.multiSquareWellStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.MULTI_SQUARE_WELL),
@@ -301,7 +301,7 @@ export class ControlPanelNode {
         value: PotentialType.MULTI_POSCHL_TELLER,
         createNode: () =>
           new Text(stringManager.multiPoschlTellerStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
         accessibleName: QuantumPotentialDescriber.getPotentialTypeNameProperty(PotentialType.MULTI_POSCHL_TELLER),
@@ -326,11 +326,11 @@ export class ControlPanelNode {
     });
 
     return new VBox({
-      spacing: 4,
+      spacing: PANEL_LAYOUT.LABEL_SPACING,
       align: "left",
       children: [
         new Text(stringManager.potentialWellStringProperty, {
-          font: TITLE_FONT,
+          font: CONTROL_FONTS.PANEL_TITLE,
           fill: QuantumPotentialColors.textFillProperty,
           maxWidth: CONTENT_WIDTH,
         }),
@@ -344,16 +344,16 @@ export class ControlPanelNode {
     const choice = (label: TReadOnlyProperty<string>, listener: () => void): Node =>
       new RectangularPushButton({
         ...FLAT_PANEL_PUSH_BUTTON_OPTIONS,
-        content: new Text(label, { font: new PhetFont(12), fill: QuantumPotentialColors.textFillProperty }),
+        content: new Text(label, { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.textFillProperty }),
         accessibleName: label,
         listener,
       });
     return new VBox({
-      spacing: 4,
+      spacing: PANEL_LAYOUT.LABEL_SPACING,
       align: "left",
       children: [
         new Text(stringManager.superpositionStringProperty, {
-          font: TITLE_FONT,
+          font: CONTROL_FONTS.PANEL_TITLE,
           fill: QuantumPotentialColors.textFillProperty,
           maxWidth: CONTENT_WIDTH,
         }),
@@ -422,7 +422,7 @@ export class ControlPanelNode {
    */
   private createGraphGroup(): Node {
     const titleText = new Text(stringManager.quantumStateGraphStringProperty, {
-      font: TITLE_FONT,
+      font: CONTROL_FONTS.PANEL_TITLE,
       fill: QuantumPotentialColors.textFillProperty,
       maxWidth: CONTENT_WIDTH,
     });
@@ -433,7 +433,7 @@ export class ControlPanelNode {
         value: "probabilityDensity" as const,
         createNode: () =>
           new Text(stringManager.probabilityDensityStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
 
@@ -447,7 +447,7 @@ export class ControlPanelNode {
         value: "waveFunction" as const,
         createNode: () =>
           new Text(stringManager.wavefunctionStringProperty, {
-            font: new PhetFont(14),
+            font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
 
@@ -463,7 +463,7 @@ export class ControlPanelNode {
       this.viewState.displayModeProperty,
       displayModeItems,
       {
-        spacing: 8,
+        spacing: PANEL_LAYOUT.OPTION_SPACING,
         radioButtonOptions: {
           radius: 8,
         },
@@ -480,7 +480,7 @@ export class ControlPanelNode {
         ? new Checkbox(
             this.viewState.showClassicalProbabilityProperty,
             new Text(stringManager.classicalProbabilityDensityStringProperty, {
-              font: new PhetFont(12),
+              font: CONTROL_FONTS.LABEL,
               fill: QuantumPotentialColors.textFillProperty,
             }),
             {
@@ -496,7 +496,7 @@ export class ControlPanelNode {
     const classicalProbabilityCheckbox = classicalProbabilityCheckboxContent
       ? new Node({
           children: [classicalProbabilityCheckboxContent],
-          layoutOptions: { leftMargin: 25 },
+          layoutOptions: { leftMargin: PANEL_LAYOUT.OPTION_INDENT },
         })
       : null;
 
@@ -510,10 +510,10 @@ export class ControlPanelNode {
       strokeProperty: TReadOnlyProperty<Color>,
     ): Node =>
       new HBox({
-        spacing: 10,
+        spacing: PANEL_LAYOUT.GROUP_SPACING,
         children: [
           new Text(labelProperty, {
-            font: new PhetFont(12),
+            font: CONTROL_FONTS.LABEL,
             fill: QuantumPotentialColors.textFillProperty,
             maxWidth: 120,
           }),
@@ -574,18 +574,18 @@ export class ControlPanelNode {
       (mode, showMagnitude) => mode === "waveFunction" && showMagnitude,
     );
     const phaseContent = new HBox({
-      spacing: 8,
+      spacing: PANEL_LAYOUT.OPTION_SPACING,
       children: [
         new Text(stringManager.phaseStringProperty, {
-          font: new PhetFont(12),
+          font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.textFillProperty,
           maxWidth: 55,
         }),
         new HBox({
-          spacing: 3,
+          spacing: PANEL_LAYOUT.PHASE_SCALE_SPACING,
           children: [
             new Text(stringManager.phaseRangeMinStringProperty, {
-              font: new PhetFont(11),
+              font: CONTROL_FONTS.CAPTION,
               fill: QuantumPotentialColors.textFillProperty,
             }),
             new SpectrumNode({
@@ -595,7 +595,7 @@ export class ControlPanelNode {
               size: new Dimension2(44, 10),
             }),
             new Text(stringManager.phaseRangeMaxStringProperty, {
-              font: new PhetFont(11),
+              font: CONTROL_FONTS.CAPTION,
               fill: QuantumPotentialColors.textFillProperty,
             }),
           ],
@@ -612,16 +612,16 @@ export class ControlPanelNode {
     });
 
     const waveFunctionCheckboxes = new VBox({
-      spacing: 8,
+      spacing: PANEL_LAYOUT.OPTION_SPACING,
       align: "left",
-      layoutOptions: { leftMargin: 25 },
+      layoutOptions: { leftMargin: PANEL_LAYOUT.OPTION_INDENT },
       children: [
         realPartCheckbox,
         imaginaryPartCheckbox,
         magnitudeCheckbox,
         new Node({
           children: [phaseCheckbox],
-          layoutOptions: { leftMargin: 25 },
+          layoutOptions: { leftMargin: PANEL_LAYOUT.OPTION_INDENT },
         }),
       ],
     });
@@ -639,6 +639,6 @@ export class ControlPanelNode {
     }
     children.push(waveFunctionCheckboxes);
 
-    return new VBox({ spacing: 8, align: "left", children: children });
+    return new VBox({ spacing: PANEL_LAYOUT.OPTION_SPACING, align: "left", children: children });
   }
 }

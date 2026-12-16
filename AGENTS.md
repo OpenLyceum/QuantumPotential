@@ -25,7 +25,7 @@ Educator physics: [`doc/model.md`](doc/model.md). Architecture: [`doc/implementa
 | Control panels | `src/common/view/ControlPanelNode.ts` builds `energyPanel` + `graphPanel`; `src/intro/view/IntroControlPanelNode.ts` (Intro); `QuantumPotentialNumberControl` (◀ value ▶ spinner) |
 | Potential handles | `src/common/view/handles/` — `PotentialHandleNode` (drag + accessible slider), `PotentialHandlesLayer` (per-potential anchors) |
 | Shared model contracts | `src/common/model/ScreenModels.ts` — single-well, superposition and multi-well capabilities consumed by shared controls; concrete screens implement these contracts |
-| Shared UI styling | `src/common/QuantumPotentialPanel.ts`, `QuantumPotentialButtonOptions.ts`, `QuantumPotentialControlOptions.ts` |
+| Shared UI styling | `src/common/view/QuantumPotentialLayoutConstants.ts` (panel and dialog fonts and spacing), `src/common/QuantumPotentialPanel.ts`, `QuantumPotentialButtonOptions.ts`, `QuantumPotentialControlOptions.ts` |
 | A11y | `src/common/view/accessibility/` (`QuantumPotentialDescriber`, `QuantumPotentialAlerter`); screen summary in `BaseScreenView`, `src/common/view/QuantumPotentialKeyboardHelpContent.ts` |
 | Preferences | `src/preferences/` — `QuantumPotentialPreferencesModel` (auto-pause), `QuantumPotentialPreferencesNode`, `quantumPotentialQueryParameters` (`numericalMethod`, `numberOfPoints`) |
 | Colors / namespace | `src/QuantumPotentialColors.ts`, `src/QuantumPotentialNamespace.ts` |
@@ -128,7 +128,6 @@ deferred fleet-wide). Full convention:
 
 ## Compliance carve-outs
 
-- `memory-leak:QuantumPotentialAlerter` — screen-lifetime a11y helper; dispose only clears the debounce timer and does not unlink BaseModel listeners.
 - **Hardcoded colors:** `src/common/view/chart-tools/PhaseColormap.ts` computes `rgb()` strings from the wave-function phase — a data colormap, not a theme token.
 - **Chart-range constants on models:** the ±4 nm chart range is `BaseModel.CHART_HALF_RANGE_NM`
   (used by the models and `BaseChartNode`); chart margins are in `BaseChartNode`; per-model ranges are
@@ -144,7 +143,7 @@ deferred fleet-wide). Full convention:
 
 | Path | Purpose |
 |---|---|
-| `tests/memory-leak.test.ts` | Every screen model is collected after `dispose()`; `SuperpositionDialog` is released on every exit (Cancel / OK cycles against a live model, string listener counts flat) |
+| `tests/memory-leak.test.ts` | Every screen model and the alerter are collected after `dispose()`; `SuperpositionDialog` is released on every exit (Cancel / OK cycles against a live model, string listener counts flat) |
 | `tests/screen-models.test.ts` | Screen defaults, `reset()`, deferred selection clamp, Pöschl–Teller wells |
 | `tests/initial-potential-parameters.test.ts` | Per-potential parameter presets on type switches and reset |
 | `tests/solver-robustness.test.ts` | Random settings × potentials × methods give finite, normalized states |

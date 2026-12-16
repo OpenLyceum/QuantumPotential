@@ -16,6 +16,7 @@ import { Dialog } from "scenerystack/sim";
 import { RectangularPushButton } from "scenerystack/sun";
 import { describe, expect, it } from "vitest";
 import { SuperpositionType } from "../src/common/model/SuperpositionType.js";
+import { QuantumPotentialAlerter } from "../src/common/view/accessibility/QuantumPotentialAlerter.js";
 import { QuantumPotentialScreenSummaryContent } from "../src/common/view/accessibility/QuantumPotentialScreenSummaryContent.js";
 import { SuperpositionDialog } from "../src/common/view/SuperpositionDialog.js";
 import stringManager from "../src/i18n/StringManager.js";
@@ -63,6 +64,12 @@ describeDisposalLeaks([
   { name: "OneWellModel", create: () => new OneWellModel(), idempotentDispose: true },
   { name: "TwoWellsModel", create: () => new TwoWellsModel(), idempotentDispose: true },
   { name: "ManyWellsModel", create: () => new ManyWellsModel(), idempotentDispose: true },
+  {
+    name: "QuantumPotentialAlerter",
+    create: () => new QuantumPotentialAlerter(superpositionModel),
+    keepAlive: () => [superpositionModel],
+    idempotentDispose: true,
+  },
   {
     name: "SuperpositionDialog",
     create: () => new SuperpositionDialog(superpositionModel, SuperpositionType.PSI_I_PSI_J),
@@ -162,6 +169,9 @@ describe("SuperpositionDialog open/exit cycles", () => {
     stringManager.okButtonStringProperty,
     stringManager.cancelButtonStringProperty,
     stringManager.stateStringProperty,
+    stringManager.amplitudeStringProperty,
+    stringManager.phaseStringProperty,
+    stringManager.getA11yStrings().controls.coefficientNamePatternStringProperty,
     stringManager.customStringProperty,
     stringManager.waveFunctionPreviewStringProperty,
     sim["boundsProperty"] as object,

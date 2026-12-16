@@ -18,8 +18,9 @@ import {
   type ScreenSummaryOptions,
 } from "./accessibility/QuantumPotentialScreenSummaryContent.js";
 import type { BaseViewState } from "./BaseViewState.js";
-import { CONTROL_PANEL_WIDTH, ControlPanelNode, type ControlPanelNodeOptions } from "./ControlPanelNode.js";
+import { ControlPanelNode, type ControlPanelNodeOptions } from "./ControlPanelNode.js";
 import { EnergyChartNode } from "./EnergyChartNode.js";
+import { PANEL_LAYOUT } from "./QuantumPotentialLayoutConstants.js";
 import { SimulationControlBar } from "./SimulationControlBar.js";
 import { WaveFunctionChartNode } from "./WaveFunctionChartNode.js";
 
@@ -147,7 +148,7 @@ export abstract class BaseScreenView extends ScreenView {
   ): void {
     const margin = 10;
     const panelSpacing = 10;
-    const chartsWidth = this.layoutBounds.width - 2 * margin - panelSpacing - CONTROL_PANEL_WIDTH;
+    const chartsWidth = this.layoutBounds.width - 2 * margin - panelSpacing - PANEL_LAYOUT.WIDTH;
     const energyChartHeight = 290;
     const waveFunctionChartHeight = 220;
 
