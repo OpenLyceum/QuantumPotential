@@ -128,15 +128,20 @@ deferred fleet-wide). Full convention:
 
 ## Compliance carve-outs
 
+- **Template drift (Baton `check-template-drift.sh`):** `check` adds a fourth pass over
+  `tsconfig.accuracy.json`; `tsconfig.test.json` excludes `tests/accuracy`; `biome.json` sets
+  `noNonNullAssertion` to error and turns off `noConsole` for the accuracy scripts, which print their reports.
+
+## Design decisions
+
+Deliberate departures from fleet conventions, kept here to explain them. No Baton check reads this section; exemptions a check needs stay under Compliance carve-outs.
+
 - **Chart-range constants on models:** the ±4 nm chart range is `BaseModel.CHART_HALF_RANGE_NM`
   (used by the models and `BaseChartNode`); chart margins are in `BaseChartNode`; per-model ranges are
   `static readonly` on `BaseModel` and the screen models. SI physical values live in root
   `QuantumPotentialConstants.ts` (re-exported as `common/model/QuantumConstants.ts`).
 - **Accuracy scripts (`tests/accuracy/`):** hand-run, exhaustive solver-vs-exact diagnostics, not run
   by CI; type-checked by `tsconfig.accuracy.json`. All pass.
-- **Template drift (Baton `check-template-drift.sh`):** `check` adds a fourth pass over
-  `tsconfig.accuracy.json`; `tsconfig.test.json` excludes `tests/accuracy`; `biome.json` sets
-  `noNonNullAssertion` to error and turns off `noConsole` for the accuracy scripts, which print their reports.
 
 ## Testing
 
@@ -158,7 +163,7 @@ deferred fleet-wide). Full convention:
 | `tests/common/model/time-evolved-superposition.test.ts` | ψ(x,t) cache hits/invalidation; norm kept over time (analytical and Numerov) |
 | `tests/common/model/wavenumber-transform.test.ts` | φ(k) matches the closed-form infinite-well spectrum; Δx·Δk for the oscillator and every single well |
 | `tests/common/view/{coalesced-update,phase-colormap}.test.ts` | View helpers |
-| `tests/accuracy/` | Hand-run accuracy scripts (see carve-outs) |
+| `tests/accuracy/` | Hand-run accuracy scripts (see Design decisions) |
 
 ## Commands
 
