@@ -13,7 +13,8 @@ non-zero on failure.
 | `npm run test:multi-square-well` | `test-multi-square-well.ts` | The numerically solved multi-square well (Many Wells screen) |
 
 All scripts run under Node with `browser-globals.js` preloaded (SceneryStack
-expects a DOM at import time).
+expects a DOM at import time). The preload also registers a resolve hook that maps the `./Foo.js`
+imports in `src/` to their `.ts` files, which Node's type stripping does not do on its own.
 
 ## Writing checks that measure the solver, not the grid
 

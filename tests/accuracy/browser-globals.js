@@ -2,8 +2,26 @@
  * Browser globals setup for scenerystack in Node.js environment.
  * This must be loaded BEFORE any scenerystack modules.
  *
- * Usage: node --import ./tests/browser-globals.js ...
+ * Usage: node --import ./tests/accuracy/browser-globals.js ...
  */
+
+import { registerHooks } from "node:module";
+
+// Source files import siblings as "./Foo.js" (the TypeScript/Vite convention), but Node's
+// type stripping runs the .ts file and does not rewrite the specifier. Retry a relative
+// .js import that does not resolve as the matching .ts file.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      if (error?.code === "ERR_MODULE_NOT_FOUND" && specifier.startsWith(".") && specifier.endsWith(".js")) {
+        return nextResolve(`${specifier.slice(0, -3)}.ts`, context);
+      }
+      throw error;
+    }
+  },
+});
 
 // Core browser globals
 globalThis.self = globalThis;
