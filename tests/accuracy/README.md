@@ -12,7 +12,7 @@ non-zero on failure.
 | `npm run test:coulomb` | `verify-coulomb.ts` | regular 1D Coulomb analytical energies, parity and normalization |
 | `npm run test:multi-square-well` | `test-multi-square-well.ts` | The numerically solved multi-square well (Many Wells screen) |
 
-All scripts run under `tsx` with `tsconfig.accuracy.json` and `browser-globals.js` preloaded (SceneryStack
+All scripts run under Node with `browser-globals.js` preloaded (SceneryStack
 expects a DOM at import time).
 
 ## Writing checks that measure the solver, not the grid

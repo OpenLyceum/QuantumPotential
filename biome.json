@@ -148,8 +148,7 @@
         "useThrowNewError": "error",
         "useThrowOnlyError": "error",
         "useReadonlyClassProperties": "warn",
-        "useConsistentArrayType": "warn",
-        "noNonNullAssertion": "error"
+        "useConsistentArrayType": "warn"
       },
       "suspicious": {
         "noConsole": "warn",
@@ -225,6 +224,16 @@
           },
           "suspicious": {
             "noPlaywrightWaitForTimeout": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**", "scripts/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "error"
           }
         }
       }

@@ -128,9 +128,7 @@ deferred fleet-wide). Full convention:
 
 ## Compliance carve-outs
 
-- **Template drift (Baton `check-template-drift.sh`):** `check` adds a fourth pass over
-  `tsconfig.accuracy.json`; `tsconfig.test.json` excludes `tests/accuracy`; `biome.json` sets
-  `noNonNullAssertion` to error and turns off `noConsole` for the accuracy scripts, which print their reports.
+None. This sim follows the template, the compliance audit and the skill probes without approved deviations.
 
 ## Design decisions
 
@@ -141,7 +139,10 @@ Deliberate departures from fleet conventions, kept here to explain them. No Bato
   `static readonly` on `BaseModel` and the screen models. SI physical values live in root
   `QuantumPotentialConstants.ts` (re-exported as `common/model/QuantumConstants.ts`).
 - **Accuracy scripts (`tests/accuracy/`):** hand-run, exhaustive solver-vs-exact diagnostics, not run
-  by CI; type-checked by `tsconfig.accuracy.json`. All pass.
+  by CI; type-checked with the other tests by `tsconfig.test.json`. They print their reports, so
+  a `biome.json` override turns `noConsole` off for them.
+- **No non-null assertions in `src/` and `scripts/`:** a `biome.json` override makes
+  `noNonNullAssertion` an error there (the template leaves it off).
 
 ## Testing
 
