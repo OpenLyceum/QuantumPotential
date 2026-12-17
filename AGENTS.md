@@ -128,7 +128,6 @@ deferred fleet-wide). Full convention:
 
 ## Compliance carve-outs
 
-- **Hardcoded colors:** `src/common/view/chart-tools/PhaseColormap.ts` computes `rgb()` strings from the wave-function phase — a data colormap, not a theme token.
 - **Chart-range constants on models:** the ±4 nm chart range is `BaseModel.CHART_HALF_RANGE_NM`
   (used by the models and `BaseChartNode`); chart margins are in `BaseChartNode`; per-model ranges are
   `static readonly` on `BaseModel` and the screen models. SI physical values live in root
