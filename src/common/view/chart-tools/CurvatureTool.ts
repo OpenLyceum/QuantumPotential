@@ -267,6 +267,7 @@ export class CurvatureTool extends Node {
 
     // Update marker line
     this.marker.setLine(viewX, yTop, viewX, yBottom);
+    this.marker.focusHighlight = Shape.bounds(this.marker.localBounds.dilated(5));
 
     // Calculate and display derivatives
     const derivatives = this.calculateDerivatives(x, displayMode);

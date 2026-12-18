@@ -232,6 +232,7 @@ export class DerivativeTool extends Node {
 
     // Update marker line
     this.marker.setLine(viewX, yTop, viewX, yBottom);
+    this.marker.focusHighlight = Shape.bounds(this.marker.localBounds.dilated(5));
 
     // Calculate and display first derivative
     const derivativeData = this.calculateFirstDerivative(x, displayMode);

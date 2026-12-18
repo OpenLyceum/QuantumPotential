@@ -121,6 +121,7 @@ export class AreaMeasurementTool extends Node {
       tagName: "div",
       ariaRole: "slider",
       focusable: true,
+      focusHighlight: Shape.circle(0, 0, 13),
       accessibleName: tools.leftMarkerStringProperty,
       labelContent: tools.leftMarkerLabelStringProperty,
       pdomAttributes: [
@@ -161,6 +162,7 @@ export class AreaMeasurementTool extends Node {
       tagName: "div",
       ariaRole: "slider",
       focusable: true,
+      focusHighlight: Shape.circle(0, 0, 13),
       accessibleName: tools.rightMarkerStringProperty,
       labelContent: tools.rightMarkerLabelStringProperty,
       pdomAttributes: [
