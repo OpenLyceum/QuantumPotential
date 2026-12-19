@@ -10,7 +10,7 @@ import { DerivedProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { toFixed } from "scenerystack/dot";
 import { StringUtils } from "scenerystack/phetcommon";
 import { ScreenSummaryContent } from "scenerystack/sim";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import type { BaseModel } from "../../model/BaseModel.js";
 import { QuantumPotentialDescriber } from "./QuantumPotentialDescriber.js";
 
@@ -27,7 +27,7 @@ export class QuantumPotentialScreenSummaryContent extends ScreenSummaryContent {
   private readonly parametersProperty: TReadOnlyProperty<string>;
 
   public constructor(model: BaseModel, options: ScreenSummaryOptions) {
-    const summaryStrings = stringManager.getA11yStrings().screenSummary;
+    const summaryStrings = StringManager.getInstance().getA11yStrings().common.screenSummary;
 
     // Live description of the current state. The locale string Properties are dependencies so the
     // sentence is rebuilt on a language change as well as on a model change.

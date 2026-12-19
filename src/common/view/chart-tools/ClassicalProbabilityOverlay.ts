@@ -5,15 +5,18 @@
 
 import { toFixed } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
+import { StringUtils } from "scenerystack/phetcommon";
 import { Line, Node, Path, Rectangle, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../../QuantumPotentialColors.js";
 import { isSingleWellModel } from "../../model/ModelTypeGuards.js";
 import type { BoundStateResult } from "../../model/PotentialFunction.js";
 import QuantumConstants from "../../model/QuantumConstants.js";
 import type { ScreenModel } from "../../model/ScreenModels.js";
 import { defined } from "../../utils/defined.js";
+
+const chartStrings = StringManager.getInstance().getChartStrings();
 
 export type ClassicalProbabilityOverlayOptions = {
   chartMargins: { left: number; right: number; top: number; bottom: number };
@@ -114,9 +117,9 @@ export class ClassicalProbabilityOverlay extends Node {
       const selectedIndex = this.model.selectedEnergyLevelIndexProperty.value;
       if (isSingleWellModel(this.model) && selectedIndex >= 0) {
         const percentage = this.model.getClassicallyForbiddenProbability(selectedIndex);
-        this.forbiddenProbabilityLabel.string = stringManager.classicallyForbiddenLabelStringProperty.value.replace(
-          "{{percentage}}",
-          toFixed(percentage, 1),
+        this.forbiddenProbabilityLabel.string = StringUtils.fillIn(
+          chartStrings.classicallyForbiddenLabelStringProperty,
+          { percentage: toFixed(percentage, 1) },
         );
         this.forbiddenProbabilityLabel.visible = true;
       }

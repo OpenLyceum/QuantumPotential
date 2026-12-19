@@ -7,7 +7,7 @@ import { DerivedProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { Node, RichText, Text, VBox } from "scenerystack/scenery";
 import { InfoButton, PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
 import { Dialog, ScreenView, type ScreenViewOptions } from "scenerystack/sim";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import type { BaseModel } from "../model/BaseModel.js";
 import type { SuperpositionScreenModel } from "../model/ScreenModels.js";
@@ -88,8 +88,8 @@ export abstract class BaseScreenView extends ScreenView {
       bottom: this.layoutBounds.maxY - 10,
 
       // PDOM
-      innerContent: stringManager.getA11yStrings().controls.resetAllStringProperty,
-      accessibleHelpText: stringManager.getA11yStrings().controls.resetAllHelpStringProperty,
+      innerContent: StringManager.getInstance().getA11yStrings().common.controls.resetAllStringProperty,
+      accessibleHelpText: StringManager.getInstance().getA11yStrings().common.controls.resetAllHelpStringProperty,
     });
     this.addChild(this.resetButton);
 

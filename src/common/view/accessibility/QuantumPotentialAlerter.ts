@@ -8,13 +8,13 @@ import { Disposable } from "scenerystack/axon";
 import { StringUtils } from "scenerystack/phetcommon";
 import type { Node } from "scenerystack/scenery";
 import { Utterance } from "scenerystack/utterance-queue";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import type { BaseModel } from "../../model/BaseModel.js";
 import type { PotentialType } from "../../model/PotentialFunction.js";
 import type { SuperpositionType } from "../../model/SuperpositionType.js";
 import { QuantumPotentialDescriber } from "./QuantumPotentialDescriber.js";
 
-const a11y = stringManager.getA11yStrings();
+const a11y = StringManager.getInstance().getA11yStrings().common;
 
 export class QuantumPotentialAlerter extends Disposable {
   private readonly model: BaseModel;

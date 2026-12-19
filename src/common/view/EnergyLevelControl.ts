@@ -5,9 +5,11 @@ import { Range } from "scenerystack/dot";
 import { HBox, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { NumberSpinner } from "scenerystack/sun";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import type { ScreenModel } from "../model/ScreenModels.js";
+
+const controlStrings = StringManager.getInstance().getControlStrings();
 
 export class EnergyLevelControl extends HBox {
   public constructor(model: ScreenModel) {
@@ -48,7 +50,7 @@ export class EnergyLevelControl extends HBox {
         yMargin: 2,
         textOptions: { font: new PhetFont(13) },
       },
-      accessibleName: stringManager.energyLevelStringProperty,
+      accessibleName: controlStrings.energyLevelStringProperty,
       enabledProperty,
     });
 
@@ -56,7 +58,7 @@ export class EnergyLevelControl extends HBox {
       spacing: 8,
       align: "center",
       children: [
-        new Text(stringManager.energyLevelStringProperty, {
+        new Text(controlStrings.energyLevelStringProperty, {
           font: new PhetFont(13),
           fill: QuantumPotentialColors.textFillProperty,
         }),

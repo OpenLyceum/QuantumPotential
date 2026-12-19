@@ -1,16 +1,42 @@
 /**
- * StringManager handles internationalization for the QuantumPotential simulation.
- * It provides StringProperty instances for all translatable strings in the application.
+ * StringManager.ts — Quantum Potential
+ *
+ * Centralizes all localized string access for the simulation.
+ *
+ * Strings are loaded from JSON files per locale and wrapped in reactive
+ * Property objects by SceneryStack. When the user switches language in the
+ * Preferences dialog, all StringProperties update automatically.
+ *
+ * ── How to add a locale ───────────────────────────────────────────────────────
+ * 1. Create src/i18n/strings_XX.json with the same keys as strings_en.json
+ * 2. Import it below and add `XX: stringsXX` to the locale map
+ * 3. Add "XX" to `availableLocales` in src/init.ts
+ *
+ * ── How to add a string ───────────────────────────────────────────────────────
+ * 1. Add the key + English value to strings_en.json
+ * 2. Add the same key + translated value to ALL other locale files
+ *    (TypeScript will show an error here if any locale is missing a key)
+ * 3. Expose the new StringProperty via a new getter method below
+ *
+ * ── JSON and getter layout (fleet standard, see Baton CONVENTIONS.md §4) ──────
+ * Top-level keys, in order: "title", "screens", domain groups, "a11y", "preferences".
+ * Accessibility text is nested per screen: "a11y.<screenKey>" matches "screens.<screenKey>";
+ * text shared by several screens goes in "a11y.common".
+ * Getters: getTitleStringProperty, getScreenNames, getA11yStrings (whole a11y tree),
+ * get<Screen>A11yStrings (one screen), getPreferences, and get<Group>Strings for every
+ * other top-level group. Fill {{placeholders}} with PatternStringProperty or
+ * StringUtils.fillIn, never String.replace.
  */
 
-import { LocalizedString, type ReadOnlyProperty } from "scenerystack";
+import { LocalizedString } from "scenerystack/chipper";
 import stringsEn from "./strings_en.json";
 import stringsEs from "./strings_es.json";
 import stringsFr from "./strings_fr.json";
 
 // ── Compile-time key-parity check ─────────────────────────────────────────────
 // English is the canonical shape; every other locale must match it exactly.
-// TypeScript errors here if any locale file is missing (or adds) a key relative to English.
+// TypeScript errors here if any locale file is missing (or adds) a key relative to
+// English. Add one `satisfies` line per new locale so the check stays exhaustive.
 // biome-ignore lint/complexity/noVoid: intentional compile-time type assertion
 void (stringsFr satisfies typeof stringsEn);
 // biome-ignore lint/complexity/noVoid: intentional compile-time type assertion
@@ -20,716 +46,143 @@ void (stringsEs satisfies typeof stringsEn);
 // biome-ignore lint/complexity/noVoid: intentional compile-time type assertion
 void (stringsEn satisfies typeof stringsEs);
 
+// ── Build the reactive string property tree ───────────────────────────────────
+const stringProperties = LocalizedString.getNestedStringProperties({
+  en: stringsEn,
+  fr: stringsFr,
+  es: stringsEs,
+});
+
 /**
- * Manages all localized strings for the simulation
+ * StringManager is a singleton that provides typed access to all localized
+ * strings. Use `StringManager.getInstance()` everywhere — never construct it
+ * directly.
  */
-class StringManager {
-  // The cached singleton instance
-  private static instance: StringManager;
+export class StringManager {
+  private static instance: StringManager | null = null;
 
-  // All string properties organized by category
-  private readonly stringProperties;
-
-  /**
-   * Private constructor to enforce singleton pattern
-   */
   private constructor() {
-    // Create localized string properties
-    this.stringProperties = LocalizedString.getNestedStringProperties({
-      en: stringsEn,
-      fr: stringsFr,
-      es: stringsEs,
-    });
+    // Private — obtain via getInstance()
   }
 
-  /**
-   * Get the singleton instance of StringManager
-   * @returns The StringManager instance
-   */
   public static getInstance(): StringManager {
-    if (!StringManager.instance) {
+    if (StringManager.instance === null) {
       StringManager.instance = new StringManager();
     }
     return StringManager.instance;
   }
 
   /**
-   * Gets the title string property for the simulation.
+   * The simulation title shown in the navigation bar and browser tab.
    */
-  public getTitleStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.titleStringProperty;
+  public getTitleStringProperty() {
+    return stringProperties.titleStringProperty;
   }
 
   /**
-   * Gets an object containing the screen name properties.
+   * Screen name StringProperties (intro, oneWell, twoWells, manyWells) used when constructing Screens.
    */
   public getScreenNames() {
-    return {
-      introStringProperty: this.stringProperties.introScreenStringProperty,
-      oneWellStringProperty: this.stringProperties.oneWellScreenStringProperty,
-      twoWellsStringProperty: this.stringProperties.twoWellsScreenStringProperty,
-      manyWellsStringProperty: this.stringProperties.manyWellsScreenStringProperty,
-    };
+    return stringProperties.screens;
   }
 
   /**
-   * Gets an object containing the preferences string properties.
+   * Potential-type names and the potential selector / configuration labels.
    */
-  public getPreferencesLabels() {
-    return {
-      preferencesStringProperty: this.stringProperties.preferencesStringProperty,
-      autoPauseWhenTabHiddenStringProperty: this.stringProperties.autoPauseWhenTabHiddenStringProperty,
-      autoPauseDescriptionStringProperty: this.stringProperties.autoPauseDescriptionStringProperty,
-    };
-  }
-
-  // Getter methods for individual string properties
-  // These provide direct access to commonly used strings
-
-  get titleStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.titleStringProperty;
-  }
-
-  get configurePotentialStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.configurePotentialStringProperty;
-  }
-
-  get oneWellStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.oneWellScreenStringProperty;
-  }
-
-  get twoWellsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.twoWellsScreenStringProperty;
-  }
-
-  get manyWellsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.manyWellsScreenStringProperty;
-  }
-
-  get introStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.introScreenStringProperty;
-  }
-
-  get introDescriptionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.introDescriptionStringProperty;
-  }
-
-  get introKeyConceptsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.introKeyConceptsStringProperty;
-  }
-
-  get introInteractionsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.introInteractionsStringProperty;
-  }
-
-  get energyStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.energyStringProperty;
-  }
-
-  get positionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.positionStringProperty;
-  }
-
-  get quantumStateGraphStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.quantumStateGraphStringProperty;
-  }
-
-  get wavefunctionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.waveFunctionStringProperty;
-  }
-
-  get probabilityStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.probabilityDensityStringProperty;
-  }
-
-  get potentialStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.potentialStringProperty;
-  }
-
-  get potentialEnergyStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.potentialEnergyStringProperty;
-  }
-
-  get playStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.playStringProperty;
-  }
-
-  get pauseStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.pauseStringProperty;
-  }
-
-  get resetStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.resetStringProperty;
-  }
-
-  get stepStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.stepStringProperty;
-  }
-
-  get singleWellStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.singleWellStringProperty;
-  }
-
-  get wellWidthStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.wellWidthStringProperty;
-  }
-
-  get wellDepthStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.wellDepthStringProperty;
-  }
-
-  get doubleWellStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.doubleWellStringProperty;
-  }
-
-  get barrierHeightStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.barrierHeightStringProperty;
-  }
-
-  get barrierWidthStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.barrierWidthStringProperty;
-  }
-
-  get potentialOffsetStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.potentialOffsetStringProperty;
-  }
-
-  get tunnelingStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.tunnelingStringProperty;
-  }
-
-  get wellSeparationStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.wellSeparationStringProperty;
-  }
-
-  get multipleWellsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.multipleWellsStringProperty;
-  }
-
-  get numberOfWellsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.numberOfWellsStringProperty;
-  }
-
-  get latticeConstantStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.latticeConstantStringProperty;
-  }
-
-  get energyBandsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.energyBandsStringProperty;
-  }
-
-  get electricFieldStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.electricFieldStringProperty;
-  }
-
-  get preferencesStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.preferencesStringProperty;
-  }
-
-  get autoPauseWhenTabHiddenStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.autoPauseWhenTabHiddenStringProperty;
-  }
-
-  get autoPauseDescriptionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.autoPauseDescriptionStringProperty;
-  }
-
-  get energyChartStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.energyChartStringProperty;
-  }
-
-  get bottomChartStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.bottomChartStringProperty;
-  }
-
-  get particleMassStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.particleMassStringProperty;
-  }
-
-  get wellConfigurationStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.wellConfigurationStringProperty;
-  }
-
-  get potentialWellStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.potentialWellStringProperty;
-  }
-
-  get displayStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.displayStringProperty;
-  }
-
-  get waveFunctionViewsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.waveFunctionViewsStringProperty;
-  }
-
-  get squareInfiniteStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.squareInfiniteStringProperty;
-  }
-
-  get squareFiniteStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.squareFiniteStringProperty;
-  }
-
-  get harmonicOscillatorStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.harmonicOscillatorStringProperty;
-  }
-
-  get morseStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.morseStringProperty;
-  }
-
-  get poschlTellerStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.poschlTellerStringProperty;
-  }
-
-  get rosenMorseStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.rosenMorseStringProperty;
-  }
-
-  get eckartStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.eckartStringProperty;
-  }
-
-  get asymmetricTriangleStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.asymmetricTriangleStringProperty;
-  }
-
-  get triangularStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.triangularStringProperty;
-  }
-
-  get coulomb1DStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.coulomb1DStringProperty;
-  }
-
-  get doubleSquareWellStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.doubleSquareWellStringProperty;
-  }
-
-  get doublePoschlTellerStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.doublePoschlTellerStringProperty;
-  }
-
-  get multiSquareWellStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.multiSquareWellStringProperty;
-  }
-
-  get multiPoschlTellerStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.multiPoschlTellerStringProperty;
-  }
-
-  get probabilityDensityStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.probabilityDensityStringProperty;
-  }
-
-  get classicalProbabilityDensityStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.classicalProbabilityDensityStringProperty;
-  }
-
-  get phaseColorStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.phaseColorStringProperty;
-  }
-
-  get realPartStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.realPartStringProperty;
-  }
-
-  get imaginaryPartStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.imaginaryPartStringProperty;
-  }
-
-  get magnitudeStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.magnitudeStringProperty;
-  }
-
-  get phaseStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.phaseStringProperty;
-  }
-
-  get showZerosStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.showZerosStringProperty;
-  }
-
-  get energyEvStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.energyEvStringProperty;
-  }
-
-  get positionNmStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.positionNmStringProperty;
-  }
-
-  get waveFunctionMagnitudeStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.waveFunctionMagnitudeStringProperty;
-  }
-
-  get energyLevelLabelStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.energyLevelLabelStringProperty;
-  }
-
-  get electronVoltsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.electronVoltsStringProperty;
-  }
-
-  get valuesStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.valuesStringProperty;
-  }
-
-  get energyLevelStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.energyLevelStringProperty;
-  }
-
-  get togglePlottedStateStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.togglePlottedStateStringProperty;
-  }
-
-  get nanometersStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.nanometersStringProperty;
-  }
-
-  get electronMassStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.electronMassStringProperty;
-  }
-
-  get timeStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.timeStringProperty;
-  }
-
-  get oneWellDescriptionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.oneWellDescriptionStringProperty;
-  }
-
-  get twoWellsDescriptionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.twoWellsDescriptionStringProperty;
-  }
-
-  get manyWellsDescriptionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.manyWellsDescriptionStringProperty;
-  }
-
-  get oneWellSummaryStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.oneWellSummaryStringProperty;
-  }
-
-  get twoWellsSummaryStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.twoWellsSummaryStringProperty;
-  }
-
-  get manyWellsSummaryStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.manyWellsSummaryStringProperty;
-  }
-
-  get superpositionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.superpositionStringProperty;
-  }
-
-  get psiIPsiJStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.psiIPsiJStringProperty;
-  }
-
-  get firstStateStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.firstStateStringProperty;
-  }
-
-  get secondStateStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.secondStateStringProperty;
-  }
-
-  get superpositionEquationStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.superpositionEquationStringProperty;
-  }
-
-  get superpositionEquationHelpStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.superpositionEquationHelpStringProperty;
-  }
-
-  get psiKStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.psiKStringProperty;
-  }
-
-  get localizedStateStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.localizedStateStringProperty;
-  }
-
-  get movingPacketStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.movingPacketStringProperty;
-  }
-
-  get twoLobedPacketStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.twoLobedPacketStringProperty;
-  }
-
-  get packetWidthStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.packetWidthStringProperty;
-  }
-
-  get momentumStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.momentumStringProperty;
-  }
-
-  get secondPositionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.secondPositionStringProperty;
-  }
-
-  get relativePhaseStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.relativePhaseStringProperty;
-  }
-
-  get coherentStateStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.coherentStateStringProperty;
-  }
-
-  get customStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.customStringProperty;
-  }
-
-  get configureSuperpositionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.configureSuperpositionStringProperty;
-  }
-
-  get amplitudeStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.amplitudeStringProperty;
-  }
-
-  get superpositionDialogTitleStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.superpositionDialogTitleStringProperty;
-  }
-
-  get selectedPresetMarkStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.selectedPresetMarkStringProperty;
-  }
-
-  get closeStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.closeStringProperty;
-  }
-
-  get displacementStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.displacementStringProperty;
-  }
-
-  get superpositionInstructionsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.superpositionInstructionsStringProperty;
-  }
-
-  get stateStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.stateStringProperty;
-  }
-
-  get probabilityColumnStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.probabilityColumnStringProperty;
-  }
-
-  get noBoundStatesForSuperpositionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.noBoundStatesForSuperpositionStringProperty;
-  }
-
-  get normalizationSumStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.normalizationSumStringProperty;
-  }
-
-  get normalizeButtonStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.normalizeButtonStringProperty;
-  }
-
-  get allStatesStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.allStatesStringProperty;
-  }
-
-  get previousStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.previousStringProperty;
-  }
-
-  get nextStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.nextStringProperty;
-  }
-
-  get waveFunctionPreviewStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.waveFunctionPreviewStringProperty;
-  }
-
-  get okButtonStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.okButtonStringProperty;
-  }
-
-  get cancelButtonStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.cancelButtonStringProperty;
-  }
-
-  get keyConceptsTitleStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.keyConceptsStringProperty;
-  }
-
-  get oneWellKeyConceptsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.oneWellKeyConceptsStringProperty;
-  }
-
-  get interactionsTitleStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.interactionsStringProperty;
-  }
-
-  get oneWellInteractionsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.oneWellInteractionsStringProperty;
-  }
-
-  get twoWellsKeyConceptsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.twoWellsKeyConceptsStringProperty;
-  }
-
-  get twoWellsInteractionsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.twoWellsInteractionsStringProperty;
-  }
-
-  get manyWellsKeyConceptsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.manyWellsKeyConceptsStringProperty;
-  }
-
-  get manyWellsInteractionsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.manyWellsInteractionsStringProperty;
-  }
-
-  get probabilityDensityAxisStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.probabilityDensityAxisStringProperty;
-  }
-
-  get positionNmAxisStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.positionNmAxisStringProperty;
-  }
-
-  get timeFormatStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.timeFormatStringProperty;
-  }
-
-  get classicallyForbiddenLabelStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.classicallyForbiddenLabelStringProperty;
-  }
-
-  get momentumDensityAxisStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.momentumDensityAxisStringProperty;
-  }
-
-  get secondDerivativeNumeratorStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.secondDerivativeNumeratorStringProperty;
-  }
-
-  get secondDerivativeDenominatorStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.secondDerivativeDenominatorStringProperty;
-  }
-
-  get equalsSignStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.equalsSignStringProperty;
-  }
-
-  get phaseRangeMinStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.phaseRangeMinStringProperty;
-  }
-
-  get phaseRangeMaxStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.phaseRangeMaxStringProperty;
-  }
-
-  get configurePotentialIconStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.configurePotentialIconStringProperty;
-  }
-
-  get secondDerivativeLabelStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.secondDerivativeLabelStringProperty;
-  }
-
-  get firstDerivativeLabelStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.firstDerivativeLabelStringProperty;
-  }
-
-  get notAvailableStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.notAvailableStringProperty;
-  }
-
-  get averageWavenumberLabelStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.averageWavenumberLabelStringProperty;
-  }
-
-  get rmsWavenumberLabelStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.rmsWavenumberLabelStringProperty;
-  }
-
-  get averagePositionLabelStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.averagePositionLabelStringProperty;
-  }
-
-  get rmsPositionLabelStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.rmsPositionLabelStringProperty;
-  }
-
-  get stateLabelProbabilityStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.stateLabelProbabilityStringProperty;
-  }
-
-  get stateLabelWavefunctionStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.stateLabelWavefunctionStringProperty;
-  }
-
-  get valueWithNanometersStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.valueWithNanometersStringProperty;
-  }
-
-  get valueWithElectronVoltsStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.valueWithElectronVoltsStringProperty;
-  }
-
-  get valueWithElectronMassStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.valueWithElectronMassStringProperty;
-  }
-
-  get valueWithElectronVoltsPerNanometerStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.valueWithElectronVoltsPerNanometerStringProperty;
-  }
-
-  get percentageValueStringProperty(): ReadOnlyProperty<string> {
-    return this.stringProperties.percentageValueStringProperty;
+  public getPotentialStrings() {
+    return stringProperties.potentials;
   }
 
   /**
-   * Gets an object containing the keyboard shortcuts string properties.
+   * Names of the adjustable physical parameters (mass, well width and depth, barrier, field…).
    */
-  public getKeyboardShortcutsStrings() {
-    return {
-      energyLevelNavigationStringProperty: this.stringProperties.keyboardShortcutsEnergyLevelNavigationStringProperty,
-      arrowUpRightDescriptionStringProperty:
-        this.stringProperties.keyboardShortcutsArrowUpRightDescriptionStringProperty,
-      arrowDownLeftDescriptionStringProperty:
-        this.stringProperties.keyboardShortcutsArrowDownLeftDescriptionStringProperty,
-      homeDescriptionStringProperty: this.stringProperties.keyboardShortcutsHomeDescriptionStringProperty,
-      endDescriptionStringProperty: this.stringProperties.keyboardShortcutsEndDescriptionStringProperty,
-    };
+  public getParameterStrings() {
+    return stringProperties.parameters;
   }
 
   /**
-   * Accessibility strings (PDOM names, descriptions, help text and live alerts), plus the visible
-   * chart/tool labels that sit alongside them. Nested exactly like the `a11y` group in the locale
-   * files; `*Pattern` strings take `{{placeholders}}` for StringUtils.fillIn.
+   * Visible control labels: display-mode and plotted-component toggles, tool checkboxes, time controls.
    */
-  public getA11yStrings(): typeof this.stringProperties.a11y {
-    return this.stringProperties.a11y;
+  public getControlStrings() {
+    return stringProperties.controls;
   }
 
   /**
-   * Screen-summary descriptions, one per screen.
+   * Chart titles, axis labels and in-plot readouts; `*Label` strings take `{{placeholders}}`.
    */
-  public getScreenSummaryDescriptions() {
-    return {
-      introStringProperty: this.stringProperties.introDescriptionStringProperty,
-      oneWellStringProperty: this.stringProperties.oneWellScreenSummaryStringProperty,
-      twoWellsStringProperty: this.stringProperties.twoWellsScreenSummaryStringProperty,
-      manyWellsStringProperty: this.stringProperties.manyWellsScreenSummaryStringProperty,
-    };
+  public getChartStrings() {
+    return stringProperties.charts;
   }
 
   /**
-   * Get all raw string properties
-   * This can be used if direct access is needed to a specific string property
+   * Unit symbols and `{{value}} unit` readout patterns.
    */
-  public getAllStringProperties(): typeof this.stringProperties {
-    return this.stringProperties;
+  public getUnitStrings() {
+    return stringProperties.units;
+  }
+
+  /**
+   * Superposition selector, preset names and the Superposition Configuration dialog.
+   */
+  public getSuperpositionStrings() {
+    return stringProperties.superposition;
+  }
+
+  /**
+   * Keyboard-help dialog section for energy-level navigation.
+   */
+  public getKeyboardHelpStrings() {
+    return stringProperties.keyboardHelp;
+  }
+
+  /**
+   * The per-screen info dialog: description, key concepts and interactions, plus the shared headings.
+   */
+  public getInfoStrings() {
+    return stringProperties.info;
+  }
+
+  /**
+   * Accessibility strings (PDOM names, descriptions, help text and live alerts) for every screen.
+   * `a11y.<screenKey>` holds each screen's own screen-summary text; `a11y.common` the text all
+   * screens share. `*Pattern` strings take `{{placeholders}}` for StringUtils.fillIn.
+   */
+  public getA11yStrings() {
+    return stringProperties.a11y;
+  }
+
+  /**
+   * The Intro screen's `a11y.intro` group.
+   */
+  public getIntroA11yStrings() {
+    return stringProperties.a11y.intro;
+  }
+
+  /**
+   * The One Well screen's `a11y.oneWell` group.
+   */
+  public getOneWellA11yStrings() {
+    return stringProperties.a11y.oneWell;
+  }
+
+  /**
+   * The Two Wells screen's `a11y.twoWells` group.
+   */
+  public getTwoWellsA11yStrings() {
+    return stringProperties.a11y.twoWells;
+  }
+
+  /**
+   * The Many Wells screen's `a11y.manyWells` group.
+   */
+  public getManyWellsA11yStrings() {
+    return stringProperties.a11y.manyWells;
+  }
+
+  /**
+   * Simulation-specific preference labels shown in Preferences → Simulation.
+   */
+  public getPreferences() {
+    return stringProperties.preferences;
   }
 }
-
-// Export singleton instance as default
-export default StringManager.getInstance();

@@ -10,10 +10,12 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { Circle, DragListener, HBox, KeyboardDragListener, Line, Node, Path, Text, VBox } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { AriaLiveAnnouncer, Utterance, UtteranceQueue } from "scenerystack/utterance-queue";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../../QuantumPotentialColors.js";
 import type { ScreenModel } from "../../model/ScreenModels.js";
 import { defined } from "../../utils/defined.js";
+
+const chartStrings = StringManager.getInstance().getChartStrings();
 
 // Create a global utteranceQueue instance for accessibility announcements
 // Using AriaLiveAnnouncer for screen reader support via aria-live regions
@@ -30,7 +32,7 @@ export type CurvatureToolOptions = {
   parentNode: Node; // Reference to parent chart node for coordinate conversions
 };
 
-const tools = stringManager.getA11yStrings().tools;
+const tools = StringManager.getInstance().getA11yStrings().common.tools;
 
 export class CurvatureTool extends Node {
   private readonly model: ScreenModel;
@@ -153,12 +155,12 @@ export class CurvatureTool extends Node {
           spacing: 1,
           align: "center",
           children: [
-            new Text(stringManager.secondDerivativeNumeratorStringProperty, { font: labelFont, fill: labelFill }),
+            new Text(chartStrings.secondDerivativeNumeratorStringProperty, { font: labelFont, fill: labelFill }),
             new Line(0, 0, 27, 0, { stroke: labelFill, lineWidth: 1 }),
-            new Text(stringManager.secondDerivativeDenominatorStringProperty, { font: labelFont, fill: labelFill }),
+            new Text(chartStrings.secondDerivativeDenominatorStringProperty, { font: labelFont, fill: labelFill }),
           ],
         }),
-        new Text(stringManager.equalsSignStringProperty, { font: labelFont, fill: labelFill }),
+        new Text(chartStrings.equalsSignStringProperty, { font: labelFont, fill: labelFill }),
         this.labelValue,
       ],
     });
@@ -288,15 +290,14 @@ export class CurvatureTool extends Node {
       this.positionCircle.centerY = dataToViewY(derivatives.wavefunctionValue);
 
       // Update label with proper units (nm^-5/2)
-      this.labelValue.string = stringManager.secondDerivativeLabelStringProperty.value.replace(
-        "{{value}}",
-        toFixed(derivatives.secondDerivative, 3),
-      );
+      this.labelValue.string = StringUtils.fillIn(chartStrings.secondDerivativeLabelStringProperty, {
+        value: toFixed(derivatives.secondDerivative, 3),
+      });
       this.label.centerX = viewX;
       this.label.top = yTop + 5; // Position just inside the chart area
     } else {
       this.parabola.shape = null;
-      this.labelValue.string = stringManager.notAvailableStringProperty.value;
+      this.labelValue.string = chartStrings.notAvailableStringProperty.value;
     }
   }
 

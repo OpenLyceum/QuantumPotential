@@ -19,12 +19,15 @@ import { SuperpositionType } from "../src/common/model/SuperpositionType.js";
 import { QuantumPotentialAlerter } from "../src/common/view/accessibility/QuantumPotentialAlerter.js";
 import { QuantumPotentialScreenSummaryContent } from "../src/common/view/accessibility/QuantumPotentialScreenSummaryContent.js";
 import { SuperpositionDialog } from "../src/common/view/SuperpositionDialog.js";
-import stringManager from "../src/i18n/StringManager.js";
+import { StringManager } from "../src/i18n/StringManager.js";
 import { IntroModel } from "../src/intro/model/IntroModel.js";
 import { ManyWellsModel } from "../src/many-wells/model/ManyWellsModel.js";
 import { OneWellModel } from "../src/one-well/model/OneWellModel.js";
 import { TwoWellsModel } from "../src/two-wells/model/TwoWellsModel.js";
 import { describeDisposalLeaks, expectNoListenerGrowth, forceGC } from "./helpers/memoryLeak.js";
+
+const controlStrings = StringManager.getInstance().getControlStrings();
+const superpositionStrings = StringManager.getInstance().getSuperpositionStrings();
 
 type MutableGlobal = Record<string, Record<string, Record<string, unknown>>>;
 
@@ -73,15 +76,19 @@ describeDisposalLeaks([
   {
     name: "SuperpositionDialog",
     create: () => new SuperpositionDialog(superpositionModel, SuperpositionType.PSI_I_PSI_J),
-    keepAlive: () => [superpositionModel, stringManager.superpositionDialogTitleStringProperty],
+    keepAlive: () => [superpositionModel, superpositionStrings.superpositionDialogTitleStringProperty],
   },
   {
     name: "QuantumPotentialScreenSummaryContent",
     create: () =>
       new QuantumPotentialScreenSummaryContent(superpositionModel, {
-        screenDescriptionStringProperty: stringManager.getScreenSummaryDescriptions().oneWellStringProperty,
+        screenDescriptionStringProperty:
+          StringManager.getInstance().getOneWellA11yStrings().screenSummary.playAreaStringProperty,
       }),
-    keepAlive: () => [superpositionModel, stringManager.getScreenSummaryDescriptions().oneWellStringProperty],
+    keepAlive: () => [
+      superpositionModel,
+      StringManager.getInstance().getOneWellA11yStrings().screenSummary.playAreaStringProperty,
+    ],
   },
 ]);
 
@@ -125,8 +132,8 @@ async function settle(): Promise<void> {
 }
 
 const exits = [
-  { name: "Cancel", label: () => stringManager.cancelButtonStringProperty.value },
-  { name: "OK", label: () => stringManager.okButtonStringProperty.value },
+  { name: "Cancel", label: () => superpositionStrings.cancelButtonStringProperty.value },
+  { name: "OK", label: () => superpositionStrings.okButtonStringProperty.value },
 ];
 
 describe("SuperpositionDialog open/exit cycles", () => {
@@ -144,7 +151,7 @@ describe("SuperpositionDialog open/exit cycles", () => {
     }
 
     try {
-      press(findButton(popup, stringManager.coherentStateStringProperty.value));
+      press(findButton(popup, superpositionStrings.coherentStateStringProperty.value));
       model.coherentDisplacementProperty.value = originalDisplacement + 1;
       expect(model.superpositionTypeProperty.value).toBe(SuperpositionType.COHERENT);
       expect(model.superpositionConfigProperty.value).not.toEqual(originalConfig);
@@ -165,15 +172,15 @@ describe("SuperpositionDialog open/exit cycles", () => {
   });
 
   const watched = () => [
-    stringManager.superpositionDialogTitleStringProperty,
-    stringManager.okButtonStringProperty,
-    stringManager.cancelButtonStringProperty,
-    stringManager.stateStringProperty,
-    stringManager.amplitudeStringProperty,
-    stringManager.phaseStringProperty,
-    stringManager.getA11yStrings().controls.coefficientNamePatternStringProperty,
-    stringManager.customStringProperty,
-    stringManager.waveFunctionPreviewStringProperty,
+    superpositionStrings.superpositionDialogTitleStringProperty,
+    superpositionStrings.okButtonStringProperty,
+    superpositionStrings.cancelButtonStringProperty,
+    superpositionStrings.stateStringProperty,
+    superpositionStrings.amplitudeStringProperty,
+    controlStrings.phaseStringProperty,
+    StringManager.getInstance().getA11yStrings().common.controls.coefficientNamePatternStringProperty,
+    superpositionStrings.customStringProperty,
+    superpositionStrings.waveFunctionPreviewStringProperty,
     sim["boundsProperty"] as object,
     sim["selectedScreenProperty"] as object,
     superpositionModel.superpositionTypeProperty,

@@ -5,7 +5,7 @@
 import { HStrut, Text, VBox } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { Checkbox } from "scenerystack/sun";
-import stringManager from "../i18n/StringManager.js";
+import { StringManager } from "../i18n/StringManager.js";
 import type { QuantumPotentialPreferencesModel } from "./QuantumPotentialPreferencesModel.js";
 
 const DESCRIPTION_FONT = new PhetFont(12);
@@ -13,7 +13,7 @@ const TEXT_MAX_WIDTH = 600;
 
 export class QuantumPotentialPreferencesNode extends VBox {
   public constructor(preferencesModel: QuantumPotentialPreferencesModel) {
-    const preferencesLabels = stringManager.getPreferencesLabels();
+    const preferencesLabels = StringManager.getInstance().getPreferences();
 
     // Auto-pause preference
     const autoPauseSection = new VBox({

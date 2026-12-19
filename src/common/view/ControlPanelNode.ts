@@ -18,7 +18,7 @@ import {
   RectangularPushButton,
   VerticalAquaRadioButtonGroup,
 } from "scenerystack/sun";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import { hasElectricField, isManyWellsModel } from "../model/ModelTypeGuards.js";
 import { PotentialType } from "../model/PotentialFunction.js";
@@ -35,7 +35,14 @@ import { CONTROL_FONTS, PANEL_LAYOUT } from "./QuantumPotentialLayoutConstants.j
 import { PARTICLE_MASS_STEP_OPTIONS, QuantumPotentialNumberControl } from "./QuantumPotentialNumberControl.js";
 import { SuperpositionDialog } from "./SuperpositionDialog.js";
 
-const a11y = stringManager.getA11yStrings();
+const chartStrings = StringManager.getInstance().getChartStrings();
+const controlStrings = StringManager.getInstance().getControlStrings();
+const parameterStrings = StringManager.getInstance().getParameterStrings();
+const potentialStrings = StringManager.getInstance().getPotentialStrings();
+const superpositionStrings = StringManager.getInstance().getSuperpositionStrings();
+const unitStrings = StringManager.getInstance().getUnitStrings();
+
+const a11y = StringManager.getInstance().getA11yStrings().common;
 
 const CONTENT_WIDTH = PANEL_LAYOUT.WIDTH - 2 * PANEL_LAYOUT.X_MARGIN;
 
@@ -93,7 +100,7 @@ export class ControlPanelNode {
       new EnergyLevelControl(model),
       new Checkbox(
         this.viewState.showEnergyValuesProperty,
-        new Text(stringManager.valuesStringProperty, {
+        new Text(controlStrings.valuesStringProperty, {
           font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.textFillProperty,
         }),
@@ -117,7 +124,7 @@ export class ControlPanelNode {
       maxWidth: PANEL_LAYOUT.WIDTH,
       xMargin: PANEL_LAYOUT.X_MARGIN,
       yMargin: PANEL_LAYOUT.Y_MARGIN,
-      accessibleHeading: stringManager.quantumStateGraphStringProperty,
+      accessibleHeading: chartStrings.quantumStateGraphStringProperty,
     });
   }
 
@@ -130,7 +137,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.INFINITE_WELL,
         createNode: () =>
-          new Text(stringManager.squareInfiniteStringProperty, {
+          new Text(potentialStrings.squareInfiniteStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -144,7 +151,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.FINITE_WELL,
         createNode: () =>
-          new Text(stringManager.squareFiniteStringProperty, {
+          new Text(potentialStrings.squareFiniteStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -156,7 +163,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.HARMONIC_OSCILLATOR,
         createNode: () =>
-          new Text(stringManager.harmonicOscillatorStringProperty, {
+          new Text(potentialStrings.harmonicOscillatorStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -170,7 +177,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.MORSE,
         createNode: () =>
-          new Text(stringManager.morseStringProperty, {
+          new Text(potentialStrings.morseStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -182,7 +189,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.POSCHL_TELLER,
         createNode: () =>
-          new Text(stringManager.poschlTellerStringProperty, {
+          new Text(potentialStrings.poschlTellerStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -196,7 +203,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.ROSEN_MORSE,
         createNode: () =>
-          new Text(stringManager.rosenMorseStringProperty, {
+          new Text(potentialStrings.rosenMorseStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -208,7 +215,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.ECKART,
         createNode: () =>
-          new Text(stringManager.eckartStringProperty, {
+          new Text(potentialStrings.eckartStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -220,7 +227,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.ASYMMETRIC_TRIANGLE,
         createNode: () =>
-          new Text(stringManager.asymmetricTriangleStringProperty, {
+          new Text(potentialStrings.asymmetricTriangleStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -234,7 +241,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.TRIANGULAR,
         createNode: () =>
-          new Text(stringManager.triangularStringProperty, {
+          new Text(potentialStrings.triangularStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -246,7 +253,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.COULOMB_1D,
         createNode: () =>
-          new Text(stringManager.coulomb1DStringProperty, {
+          new Text(potentialStrings.coulomb1DStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -258,7 +265,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.DOUBLE_SQUARE_WELL,
         createNode: () =>
-          new Text(stringManager.doubleSquareWellStringProperty, {
+          new Text(potentialStrings.doubleSquareWellStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -272,7 +279,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.DOUBLE_POSCHL_TELLER,
         createNode: () =>
-          new Text(stringManager.doublePoschlTellerStringProperty, {
+          new Text(potentialStrings.doublePoschlTellerStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -286,7 +293,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.MULTI_SQUARE_WELL,
         createNode: () =>
-          new Text(stringManager.multiSquareWellStringProperty, {
+          new Text(potentialStrings.multiSquareWellStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -300,7 +307,7 @@ export class ControlPanelNode {
       {
         value: PotentialType.MULTI_POSCHL_TELLER,
         createNode: () =>
-          new Text(stringManager.multiPoschlTellerStringProperty, {
+          new Text(potentialStrings.multiPoschlTellerStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -329,7 +336,7 @@ export class ControlPanelNode {
       spacing: PANEL_LAYOUT.LABEL_SPACING,
       align: "left",
       children: [
-        new Text(stringManager.potentialWellStringProperty, {
+        new Text(potentialStrings.potentialWellStringProperty, {
           font: CONTROL_FONTS.PANEL_TITLE,
           fill: QuantumPotentialColors.textFillProperty,
           maxWidth: CONTENT_WIDTH,
@@ -352,12 +359,12 @@ export class ControlPanelNode {
       spacing: PANEL_LAYOUT.LABEL_SPACING,
       align: "left",
       children: [
-        new Text(stringManager.superpositionStringProperty, {
+        new Text(superpositionStrings.superpositionStringProperty, {
           font: CONTROL_FONTS.PANEL_TITLE,
           fill: QuantumPotentialColors.textFillProperty,
           maxWidth: CONTENT_WIDTH,
         }),
-        choice(stringManager.configureSuperpositionStringProperty, () => {
+        choice(superpositionStrings.configureSuperpositionStringProperty, () => {
           const previousType = this.model.superpositionTypeProperty.value;
           new SuperpositionDialog(this.model, previousType).show();
         }),
@@ -373,17 +380,21 @@ export class ControlPanelNode {
 
     if (this.options.showParticleMass) {
       controls.push(
-        new QuantumPotentialNumberControl(stringManager.particleMassStringProperty, this.model.particleMassProperty, {
-          ...PARTICLE_MASS_STEP_OPTIONS,
-          valuePattern: stringManager.valueWithElectronMassStringProperty,
-          accessibleName: QuantumPotentialDescriber.getParameterNameProperty("particleMass"),
-        }),
+        new QuantumPotentialNumberControl(
+          parameterStrings.particleMassStringProperty,
+          this.model.particleMassProperty,
+          {
+            ...PARTICLE_MASS_STEP_OPTIONS,
+            valuePattern: unitStrings.valueWithElectronMassStringProperty,
+            accessibleName: QuantumPotentialDescriber.getParameterNameProperty("particleMass"),
+          },
+        ),
       );
     }
 
     if (isManyWellsModel(this.model)) {
       const numberOfWellsControl = new QuantumPotentialNumberControl(
-        stringManager.numberOfWellsStringProperty,
+        parameterStrings.numberOfWellsStringProperty,
         this.model.numberOfWellsProperty,
         {
           deltaValue: 1,
@@ -399,12 +410,12 @@ export class ControlPanelNode {
 
     if (hasElectricField(this.model)) {
       const electricFieldControl = new QuantumPotentialNumberControl(
-        stringManager.electricFieldStringProperty,
+        parameterStrings.electricFieldStringProperty,
         this.model.electricFieldProperty,
         {
           deltaValue: 0.05,
           decimalPlaces: 2,
-          valuePattern: stringManager.valueWithElectronVoltsPerNanometerStringProperty,
+          valuePattern: unitStrings.valueWithElectronVoltsPerNanometerStringProperty,
           accessibleName: QuantumPotentialDescriber.getParameterNameProperty("electricField"),
         },
       );
@@ -421,7 +432,7 @@ export class ControlPanelNode {
    * Quantum State Graph controls, matching the hierarchy used by PhET's Quantum Bound States.
    */
   private createGraphGroup(): Node {
-    const titleText = new Text(stringManager.quantumStateGraphStringProperty, {
+    const titleText = new Text(chartStrings.quantumStateGraphStringProperty, {
       font: CONTROL_FONTS.PANEL_TITLE,
       fill: QuantumPotentialColors.textFillProperty,
       maxWidth: CONTENT_WIDTH,
@@ -432,7 +443,7 @@ export class ControlPanelNode {
       {
         value: "probabilityDensity" as const,
         createNode: () =>
-          new Text(stringManager.probabilityDensityStringProperty, {
+          new Text(controlStrings.probabilityDensityStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -446,7 +457,7 @@ export class ControlPanelNode {
       {
         value: "waveFunction" as const,
         createNode: () =>
-          new Text(stringManager.wavefunctionStringProperty, {
+          new Text(controlStrings.waveFunctionStringProperty, {
             font: CONTROL_FONTS.CHOICE,
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -479,7 +490,7 @@ export class ControlPanelNode {
       "showClassicalProbabilityProperty" in this.model
         ? new Checkbox(
             this.viewState.showClassicalProbabilityProperty,
-            new Text(stringManager.classicalProbabilityDensityStringProperty, {
+            new Text(controlStrings.classicalProbabilityDensityStringProperty, {
               font: CONTROL_FONTS.LABEL,
               fill: QuantumPotentialColors.textFillProperty,
             }),
@@ -526,7 +537,7 @@ export class ControlPanelNode {
 
     const realPartCheckbox = new Checkbox(
       this.viewState.showRealPartProperty,
-      createComponentContent(stringManager.realPartStringProperty, QuantumPotentialColors.wavefunctionRealProperty),
+      createComponentContent(controlStrings.realPartStringProperty, QuantumPotentialColors.wavefunctionRealProperty),
       {
         ...PANEL_CHECKBOX_OPTIONS,
         enabledProperty: waveFunctionModeProperty,
@@ -540,7 +551,7 @@ export class ControlPanelNode {
     const imaginaryPartCheckbox = new Checkbox(
       this.viewState.showImaginaryPartProperty,
       createComponentContent(
-        stringManager.imaginaryPartStringProperty,
+        controlStrings.imaginaryPartStringProperty,
         QuantumPotentialColors.wavefunctionImaginaryProperty,
       ),
       {
@@ -556,7 +567,7 @@ export class ControlPanelNode {
     const magnitudeCheckbox = new Checkbox(
       this.viewState.showMagnitudeProperty,
       createComponentContent(
-        stringManager.magnitudeStringProperty,
+        controlStrings.magnitudeStringProperty,
         QuantumPotentialColors.wavefunctionMagnitudeProperty,
       ),
       {
@@ -576,7 +587,7 @@ export class ControlPanelNode {
     const phaseContent = new HBox({
       spacing: PANEL_LAYOUT.OPTION_SPACING,
       children: [
-        new Text(stringManager.phaseStringProperty, {
+        new Text(controlStrings.phaseStringProperty, {
           font: CONTROL_FONTS.LABEL,
           fill: QuantumPotentialColors.textFillProperty,
           maxWidth: 55,
@@ -584,7 +595,7 @@ export class ControlPanelNode {
         new HBox({
           spacing: PANEL_LAYOUT.PHASE_SCALE_SPACING,
           children: [
-            new Text(stringManager.phaseRangeMinStringProperty, {
+            new Text(chartStrings.phaseRangeMinStringProperty, {
               font: CONTROL_FONTS.CAPTION,
               fill: QuantumPotentialColors.textFillProperty,
             }),
@@ -594,7 +605,7 @@ export class ControlPanelNode {
               valueToColor: (phase) => new Color(phaseToReversedTwilight(phase)),
               size: new Dimension2(44, 10),
             }),
-            new Text(stringManager.phaseRangeMaxStringProperty, {
+            new Text(chartStrings.phaseRangeMaxStringProperty, {
               font: CONTROL_FONTS.CAPTION,
               fill: QuantumPotentialColors.textFillProperty,
             }),

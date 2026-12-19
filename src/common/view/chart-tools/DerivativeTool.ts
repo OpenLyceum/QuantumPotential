@@ -10,9 +10,11 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { Circle, DragListener, KeyboardDragListener, Line, Node, Path, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { AriaLiveAnnouncer, Utterance, UtteranceQueue } from "scenerystack/utterance-queue";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../../QuantumPotentialColors.js";
 import type { ScreenModel } from "../../model/ScreenModels.js";
+
+const chartStrings = StringManager.getInstance().getChartStrings();
 
 // Create a global utteranceQueue instance for accessibility announcements
 // Using AriaLiveAnnouncer for screen reader support via aria-live regions
@@ -29,7 +31,7 @@ export type DerivativeToolOptions = {
   parentNode: Node; // Reference to parent chart node for coordinate conversions
 };
 
-const tools = stringManager.getA11yStrings().tools;
+const tools = StringManager.getInstance().getA11yStrings().common.tools;
 
 export class DerivativeTool extends Node {
   private readonly model: ScreenModel;
@@ -252,15 +254,14 @@ export class DerivativeTool extends Node {
       this.positionCircle.centerY = dataToViewY(derivativeData.wavefunctionValue);
 
       // Update label with proper units (nm^-3/2)
-      this.label.string = stringManager.firstDerivativeLabelStringProperty.value.replace(
-        "{{value}}",
-        toFixed(derivativeData.firstDerivative, 3),
-      );
+      this.label.string = StringUtils.fillIn(chartStrings.firstDerivativeLabelStringProperty, {
+        value: toFixed(derivativeData.firstDerivative, 3),
+      });
       this.label.centerX = viewX;
       this.label.top = yTop + 5; // Position just inside the chart area
     } else {
       this.tangentLine.shape = null;
-      this.label.string = stringManager.notAvailableStringProperty.value;
+      this.label.string = chartStrings.notAvailableStringProperty.value;
     }
   }
 

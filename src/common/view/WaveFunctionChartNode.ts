@@ -13,7 +13,7 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { Line, Node, Path, Text, VBox } from "scenerystack/scenery";
 import { EyeToggleButton, PhetFont } from "scenerystack/scenery-phet";
 import { Checkbox, Panel } from "scenerystack/sun";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import type { BoundStateResult, PotentialType } from "../model/PotentialFunction.js";
 import QuantumConstants from "../model/QuantumConstants.js";
@@ -34,10 +34,13 @@ import { ZerosVisualization } from "./chart-tools/ZerosVisualization.js";
 import type { ScreenViewState } from "./ScreenViewStates.js";
 import { StatisticsIndicator } from "./StatisticsIndicator.js";
 
+const chartStrings = StringManager.getInstance().getChartStrings();
+const controlStrings = StringManager.getInstance().getControlStrings();
+
 // Chart axis range constant (shared with EnergyChartNode)
 const X_AXIS_RANGE_NM = 4; // X-axis extends from -X_AXIS_RANGE_NM to +X_AXIS_RANGE_NM
 
-const a11y = stringManager.getA11yStrings();
+const a11y = StringManager.getInstance().getA11yStrings().common;
 
 /**
  * Largest |value| among the finite entries (0 when there are none), so a stray NaN or ∞ in solver
@@ -254,8 +257,8 @@ export class WaveFunctionChartNode extends Node {
 
     // Average position line, RMS spread arrow and their readouts
     this.positionStatistics = new StatisticsIndicator(this.plotContentNode, this, {
-      averagePatternStringProperty: stringManager.averagePositionLabelStringProperty,
-      spreadPatternStringProperty: stringManager.rmsPositionLabelStringProperty,
+      averagePatternStringProperty: chartStrings.averagePositionLabelStringProperty,
+      spreadPatternStringProperty: chartStrings.rmsPositionLabelStringProperty,
       showAverageLine: true,
       labelLeft: this.chartMargins.left + 10,
       labelTop: this.chartMargins.top + 35,
@@ -318,7 +321,7 @@ export class WaveFunctionChartNode extends Node {
     this.addChild(this.stateLabelPanel);
 
     const eyeButton = new EyeToggleButton(this.curvesVisibleProperty, {
-      accessibleName: stringManager.togglePlottedStateStringProperty,
+      accessibleName: controlStrings.togglePlottedStateStringProperty,
       scale: 0.35,
     });
     eyeButton.left = this.chartMargins.left + 4;
@@ -333,7 +336,7 @@ export class WaveFunctionChartNode extends Node {
     if (options?.showToolCheckboxes) {
       const curvatureCheckbox = new Checkbox(
         this.curvatureTool.showProperty,
-        new Text(a11y.visible.showCurvatureStringProperty, {
+        new Text(controlStrings.showCurvatureStringProperty, {
           font: new PhetFont(12),
           fill: QuantumPotentialColors.textFillProperty,
         }),
@@ -342,7 +345,7 @@ export class WaveFunctionChartNode extends Node {
 
       const derivativeCheckbox = new Checkbox(
         this.derivativeTool.showProperty,
-        new Text(a11y.visible.showDerivativeStringProperty, {
+        new Text(controlStrings.showDerivativeStringProperty, {
           font: new PhetFont(12),
           fill: QuantumPotentialColors.textFillProperty,
         }),
@@ -370,7 +373,7 @@ export class WaveFunctionChartNode extends Node {
     if (options?.showRMSIndicatorCheckbox) {
       const rmsIndicatorCheckbox = new Checkbox(
         this.viewState.showRMSIndicatorProperty,
-        new Text(a11y.visible.showAverageAndRmsStringProperty, {
+        new Text(controlStrings.showAverageAndRmsStringProperty, {
           font: new PhetFont(12),
           fill: QuantumPotentialColors.textFillProperty,
         }),
@@ -578,7 +581,7 @@ export class WaveFunctionChartNode extends Node {
     axesNode.addChild(yAxisLabel);
 
     // X-axis label
-    const xLabelText = new Text(stringManager.positionNmStringProperty, {
+    const xLabelText = new Text(chartStrings.positionNmStringProperty, {
       font: new PhetFont(14),
       fill: QuantumPotentialColors.labelFillProperty,
       centerY: this.chartHeight - 15,
@@ -684,11 +687,11 @@ export class WaveFunctionChartNode extends Node {
   private updateYAxisLabel(): void {
     const displayMode = this.getEffectiveDisplayMode();
     if (displayMode === "probabilityDensity") {
-      this.yAxisLabel.string = a11y.visible.probabilityDensityAxisStringProperty.value;
+      this.yAxisLabel.string = chartStrings.probabilityDensityAxisStringProperty.value;
     } else if (displayMode === "phaseColor") {
-      this.yAxisLabel.string = a11y.visible.waveFunctionMagnitudeAxisStringProperty.value;
+      this.yAxisLabel.string = chartStrings.waveFunctionMagnitudeAxisStringProperty.value;
     } else {
-      this.yAxisLabel.string = a11y.visible.waveFunctionAxisStringProperty.value;
+      this.yAxisLabel.string = chartStrings.waveFunctionAxisStringProperty.value;
     }
     this.yAxisLabel.centerY = this.chartMargins.top + this.plotHeight / 2;
   }
@@ -725,11 +728,11 @@ export class WaveFunctionChartNode extends Node {
       const stateLabel = `ψ${this.toSubscript(stateNumber)}(x,t)`;
 
       if (displayMode === "probabilityDensity") {
-        this.stateLabelNode.string = StringUtils.fillIn(stringManager.stateLabelProbabilityStringProperty, {
+        this.stateLabelNode.string = StringUtils.fillIn(chartStrings.stateLabelProbabilityStringProperty, {
           label: stateLabel,
         });
       } else if (displayMode === "phaseColor") {
-        this.stateLabelNode.string = StringUtils.fillIn(stringManager.stateLabelWavefunctionStringProperty, {
+        this.stateLabelNode.string = StringUtils.fillIn(chartStrings.stateLabelWavefunctionStringProperty, {
           label: stateLabel,
         });
       } else {

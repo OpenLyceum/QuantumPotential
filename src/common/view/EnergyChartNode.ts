@@ -13,7 +13,7 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Line, Node, Path, Rectangle, RichText, type SceneryEvent, Text, VBox } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { Checkbox, Panel } from "scenerystack/sun";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import { isSingleWellModel } from "../model/ModelTypeGuards.js";
 import { type BoundStateResult, PotentialType } from "../model/PotentialFunction.js";
@@ -29,6 +29,9 @@ import { createConfigurePotentialButton } from "./ConfigurePotentialDialog.js";
 import { getEnergyLevelDecimalPlaces } from "./EnergyLevelPrecision.js";
 import { PotentialHandlesLayer } from "./handles/PotentialHandlesLayer.js";
 import type { ScreenViewState } from "./ScreenViewStates.js";
+
+const chartStrings = StringManager.getInstance().getChartStrings();
+const unitStrings = StringManager.getInstance().getUnitStrings();
 
 // Chart axis range constants
 const X_AXIS_RANGE_NM = 4; // X-axis extends from -X_AXIS_RANGE_NM to +X_AXIS_RANGE_NM
@@ -78,7 +81,7 @@ function getEnergyAxisRange(potentialType: PotentialType): {
   }
 }
 
-const a11y = stringManager.getA11yStrings();
+const a11y = StringManager.getInstance().getA11yStrings().common;
 
 /** Samples used to draw the potential; enough that step potentials have near-vertical walls. */
 const POTENTIAL_CURVE_SAMPLES = 1200;
@@ -543,7 +546,7 @@ export class EnergyChartNode extends BaseChartNode {
     }
 
     // Axis labels
-    const yLabelText = new Text(stringManager.energyEvStringProperty, {
+    const yLabelText = new Text(chartStrings.energyEvStringProperty, {
       font: new PhetFont(14),
       fill: QuantumPotentialColors.labelFillProperty,
       rotation: -Math.PI / 2,
@@ -553,7 +556,7 @@ export class EnergyChartNode extends BaseChartNode {
     axesNode.addChild(yLabelText);
 
     if (!this.sharedXAxis) {
-      const xLabelText = new Text(stringManager.positionNmStringProperty, {
+      const xLabelText = new Text(chartStrings.positionNmStringProperty, {
         font: new PhetFont(14),
         fill: QuantumPotentialColors.labelFillProperty,
         centerY: this.chartHeight - 15,
@@ -578,7 +581,7 @@ export class EnergyChartNode extends BaseChartNode {
       children: [
         new Checkbox(
           this.viewState.showPotentialEnergyProperty,
-          new Text(stringManager.potentialEnergyStringProperty, {
+          new Text(chartStrings.potentialEnergyStringProperty, {
             font: "12px sans-serif",
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -825,7 +828,7 @@ export class EnergyChartNode extends BaseChartNode {
       if (panel.visible && index !== null && energy !== undefined && y !== undefined) {
         const level = `E<sub>${index + 1}</sub>`;
         label.string = this.viewState.showEnergyValuesProperty.value
-          ? `${level} = ${toFixed(energy, getEnergyLevelDecimalPlaces(energies, index))} ${stringManager.electronVoltsStringProperty.value}`
+          ? `${level} = ${toFixed(energy, getEnergyLevelDecimalPlaces(energies, index))} ${unitStrings.electronVoltsStringProperty.value}`
           : level;
         panel.left = left;
         panel.bottom = y - 3;

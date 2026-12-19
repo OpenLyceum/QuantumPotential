@@ -13,7 +13,7 @@
  */
 
 import { Tandem } from "scenerystack/tandem";
-import stringManager from "../../src/i18n/StringManager.js";
+import { StringManager } from "../../src/i18n/StringManager.js";
 import { IntroScreen } from "../../src/intro/IntroScreen.js";
 import { ManyWellsScreen } from "../../src/many-wells/ManyWellsScreen.js";
 import { OneWellScreen } from "../../src/one-well/OneWellScreen.js";
@@ -22,7 +22,7 @@ import { TwoWellsScreen } from "../../src/two-wells/TwoWellsScreen.js";
 import { describeHeadlessSoak } from "../helpers/headlessSoak.js";
 
 function buildSim() {
-  const screenNames = stringManager.getScreenNames();
+  const screenNames = StringManager.getInstance().getScreenNames();
   const quantumPotentialPreferences = new QuantumPotentialPreferencesModel(Tandem.ROOT.createTandem("preferences"));
 
   const screens = [
