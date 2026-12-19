@@ -120,7 +120,8 @@ included), a screen summary (`ScreenSummaryContent` built in `BaseScreenView` wi
 `currentDetailsContent`), and keyboard support — arrow/Home/End energy-level navigation on the energy
 chart, `KeyboardDragListener`s on the chart tools, and `QuantumPotentialKeyboardHelpContent` wired through each
 Screen's `createKeyboardHelpNode`. All accessible text lives under the `a11y` group of the locale
-files (`StringManager.getA11yStrings()`); `QuantumPotentialDescriber` turns model state into sentences
+files (`StringManager.getA11yStrings()`): each screen's play-area summary in `a11y.<screenKey>`
+(`get<Screen>A11yStrings()`), everything the four screens share in `a11y.common`; `QuantumPotentialDescriber` turns model state into sentences
 (`*Pattern` strings + `StringUtils.fillIn`), and description `DerivedProperty`s depend on
 `localeProperty` so they follow language changes. Voicing is not offered (no voicing responses yet;
 deferred fleet-wide). Full convention:

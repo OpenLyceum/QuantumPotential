@@ -12,11 +12,11 @@
 import { PatternStringProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { toFixed } from "scenerystack/dot";
 import { StringUtils } from "scenerystack/phetcommon";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import type { PotentialType } from "../../model/PotentialFunction.js";
 import { SuperpositionType } from "../../model/SuperpositionType.js";
 
-const a11y = stringManager.getA11yStrings();
+const a11y = StringManager.getInstance().getA11yStrings().common;
 
 /** Adjustable model parameters that have a localized name and effect description. */
 export type QuantumPotentialParameter = keyof typeof a11y.parameters extends `${infer K}StringProperty` ? K : never;

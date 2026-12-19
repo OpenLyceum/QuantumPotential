@@ -16,7 +16,7 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { DragListener, Node, type NodeOptions, type SceneryEvent, Text } from "scenerystack/scenery";
 import { ArrowNode, PhetFont } from "scenerystack/scenery-phet";
 import { AccessibleSlider, type AccessibleSliderOptions } from "scenerystack/sun";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../../QuantumPotentialColors.js";
 import type { PotentialType } from "../../model/PotentialFunction.js";
 import {
@@ -24,7 +24,7 @@ import {
   type QuantumPotentialParameter,
 } from "../accessibility/QuantumPotentialDescriber.js";
 
-const a11y = stringManager.getA11yStrings();
+const a11y = StringManager.getInstance().getA11yStrings().common;
 
 const HANDLE_LENGTH = 34;
 

@@ -16,10 +16,15 @@ import {
   QuantumPotentialNumberControl,
 } from "../../common/view/QuantumPotentialNumberControl.js";
 import type { WaveFunctionChartNode } from "../../common/view/WaveFunctionChartNode.js";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import type { IntroModel } from "../model/IntroModel.js";
 import type { IntroViewState } from "./IntroViewState.js";
+
+const controlStrings = StringManager.getInstance().getControlStrings();
+const parameterStrings = StringManager.getInstance().getParameterStrings();
+const potentialStrings = StringManager.getInstance().getPotentialStrings();
+const unitStrings = StringManager.getInstance().getUnitStrings();
 
 /** Fixed panel width, so the Intro charts can be sized to fill the space beside it. */
 export const INTRO_CONTROL_PANEL_WIDTH = 290;
@@ -75,7 +80,7 @@ export class IntroControlPanelNode extends Node {
    * Creates the Energy Chart control group (without superposition).
    */
   private createEnergyChartGroup(listBoxParent: Node): Node {
-    const titleText = new Text(stringManager.energyChartStringProperty, {
+    const titleText = new Text(controlStrings.energyChartStringProperty, {
       font: new PhetFont({ size: 16, weight: "bold" }),
       fill: QuantumPotentialColors.textFillProperty,
     });
@@ -85,7 +90,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.INFINITE_WELL,
         createNode: () =>
-          new Text(stringManager.squareInfiniteStringProperty, {
+          new Text(potentialStrings.squareInfiniteStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -93,7 +98,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.FINITE_WELL,
         createNode: () =>
-          new Text(stringManager.squareFiniteStringProperty, {
+          new Text(potentialStrings.squareFiniteStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -101,7 +106,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.HARMONIC_OSCILLATOR,
         createNode: () =>
-          new Text(stringManager.harmonicOscillatorStringProperty, {
+          new Text(potentialStrings.harmonicOscillatorStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -109,7 +114,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.MORSE,
         createNode: () =>
-          new Text(stringManager.morseStringProperty, {
+          new Text(potentialStrings.morseStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -117,7 +122,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.POSCHL_TELLER,
         createNode: () =>
-          new Text(stringManager.poschlTellerStringProperty, {
+          new Text(potentialStrings.poschlTellerStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -125,7 +130,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.ROSEN_MORSE,
         createNode: () =>
-          new Text(stringManager.rosenMorseStringProperty, {
+          new Text(potentialStrings.rosenMorseStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -133,7 +138,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.ECKART,
         createNode: () =>
-          new Text(stringManager.eckartStringProperty, {
+          new Text(potentialStrings.eckartStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -141,7 +146,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.ASYMMETRIC_TRIANGLE,
         createNode: () =>
-          new Text(stringManager.asymmetricTriangleStringProperty, {
+          new Text(potentialStrings.asymmetricTriangleStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -149,7 +154,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.TRIANGULAR,
         createNode: () =>
-          new Text(stringManager.triangularStringProperty, {
+          new Text(potentialStrings.triangularStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -157,7 +162,7 @@ export class IntroControlPanelNode extends Node {
       {
         value: PotentialType.COULOMB_1D,
         createNode: () =>
-          new Text(stringManager.coulomb1DStringProperty, {
+          new Text(potentialStrings.coulomb1DStringProperty, {
             font: new PhetFont(14),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -165,7 +170,7 @@ export class IntroControlPanelNode extends Node {
     ];
 
     const potentialComboBox = new ComboBox(this.model.potentialTypeProperty, potentialItems, listBoxParent, {
-      accessibleName: stringManager.getA11yStrings().controls.potentialTypeStringProperty,
+      accessibleName: StringManager.getInstance().getA11yStrings().common.controls.potentialTypeStringProperty,
       xMargin: 8,
       yMargin: 6,
       cornerRadius: 4,
@@ -176,7 +181,7 @@ export class IntroControlPanelNode extends Node {
       highlightFill: QuantumPotentialColors.controlPanelStrokeColorProperty,
     });
 
-    const potentialLabelText = new Text(stringManager.potentialWellStringProperty, {
+    const potentialLabelText = new Text(potentialStrings.potentialWellStringProperty, {
       font: new PhetFont(14),
       fill: QuantumPotentialColors.textFillProperty,
     });
@@ -194,7 +199,7 @@ export class IntroControlPanelNode extends Node {
       new EnergyLevelControl(this.model),
       new Checkbox(
         this.viewState.showEnergyValuesProperty,
-        new Text(stringManager.valuesStringProperty, {
+        new Text(controlStrings.valuesStringProperty, {
           font: new PhetFont(12),
           fill: QuantumPotentialColors.textFillProperty,
         }),
@@ -217,7 +222,7 @@ export class IntroControlPanelNode extends Node {
     // Classical probability checkbox
     const classicalProbabilityCheckboxContent = new Checkbox(
       this.viewState.showClassicalProbabilityProperty,
-      new Text(stringManager.classicalProbabilityDensityStringProperty, {
+      new Text(controlStrings.classicalProbabilityDensityStringProperty, {
         font: new PhetFont(12),
         fill: QuantumPotentialColors.textFillProperty,
       }),
@@ -232,7 +237,7 @@ export class IntroControlPanelNode extends Node {
     // Show Zeros checkbox
     const showZerosCheckboxContent = new Checkbox(
       this.viewState.showZerosProperty,
-      new Text(stringManager.showZerosStringProperty, {
+      new Text(controlStrings.showZerosStringProperty, {
         font: new PhetFont(12),
         fill: QuantumPotentialColors.textFillProperty,
       }),
@@ -248,7 +253,7 @@ export class IntroControlPanelNode extends Node {
     const areaToolCheckboxContent = this.probabilityChartNode
       ? new Checkbox(
           this.probabilityChartNode.showAreaToolProperty,
-          new Text(stringManager.getA11yStrings().visible.measureAreaStringProperty, {
+          new Text(controlStrings.measureAreaStringProperty, {
             font: new PhetFont(12),
             fill: QuantumPotentialColors.textFillProperty,
           }),
@@ -267,7 +272,7 @@ export class IntroControlPanelNode extends Node {
     // Note: Curvature and Derivative checkboxes are now integrated within the WaveFunctionChartNode
     const rmsIndicatorCheckboxContent = new Checkbox(
       this.viewState.showRMSIndicatorProperty,
-      new Text(stringManager.getA11yStrings().visible.showAverageAndRmsStringProperty, {
+      new Text(controlStrings.showAverageAndRmsStringProperty, {
         font: new PhetFont(12),
         fill: QuantumPotentialColors.textFillProperty,
       }),
@@ -298,18 +303,18 @@ export class IntroControlPanelNode extends Node {
    * Creates the Well Configuration control group.
    */
   private createWellConfigurationGroup(): Node {
-    const titleText = new Text(stringManager.wellConfigurationStringProperty, {
+    const titleText = new Text(potentialStrings.wellConfigurationStringProperty, {
       font: new PhetFont({ size: 16, weight: "bold" }),
       fill: QuantumPotentialColors.textFillProperty,
     });
 
     // Particle mass has no handle on the potential, so it keeps a ◀ value ▶ control
     const massControl = new QuantumPotentialNumberControl(
-      stringManager.particleMassStringProperty,
+      parameterStrings.particleMassStringProperty,
       this.model.particleMassProperty,
       {
         ...PARTICLE_MASS_STEP_OPTIONS,
-        valuePattern: stringManager.valueWithElectronMassStringProperty,
+        valuePattern: unitStrings.valueWithElectronMassStringProperty,
         accessibleName: QuantumPotentialDescriber.getParameterNameProperty("particleMass"),
       },
     );

@@ -9,7 +9,7 @@
 
 import type { NumberProperty, TReadOnlyProperty } from "scenerystack/axon";
 import { Node } from "scenerystack/scenery";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import {
   hasElectricField,
   hasWellSeparation,
@@ -22,6 +22,8 @@ import QuantumConstants from "../../model/QuantumConstants.js";
 import type { ScreenModel } from "../../model/ScreenModels.js";
 import { CoalescedUpdate } from "../CoalescedUpdate.js";
 import { type ChartCoordinates, type HandleSpec, PotentialHandleNode } from "./PotentialHandleNode.js";
+
+const unitStrings = StringManager.getInstance().getUnitStrings();
 
 // Width handles of the smooth wells sit where the curve is at ¾ of its depth, a point that stays on the ±4 nm
 // chart over the whole width range (a ≤ 6 nm):
@@ -118,8 +120,8 @@ export class PotentialHandlesLayer extends Node {
   public static createSpecs(model: ScreenModel): HandleSpec[] {
     const width = model.wellWidthProperty;
     const depth = model.wellDepthProperty;
-    const nm = stringManager.valueWithNanometersStringProperty;
-    const eV = stringManager.valueWithElectronVoltsStringProperty;
+    const nm = unitStrings.valueWithNanometersStringProperty;
+    const eV = unitStrings.valueWithElectronVoltsStringProperty;
     const is =
       (...types: PotentialType[]) =>
       (type: PotentialType): boolean =>

@@ -7,7 +7,7 @@ import { BooleanProperty, DerivedProperty, Property } from "scenerystack/axon";
 import { toFixed } from "scenerystack/dot";
 import { StringUtils } from "scenerystack/phetcommon";
 import { Circle, Node } from "scenerystack/scenery";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../../QuantumPotentialColors.js";
 import QuantumConstants from "../../model/QuantumConstants.js";
 import { defined } from "../../utils/defined.js";
@@ -17,7 +17,7 @@ export type ZerosVisualizationOptions = {
   dataToViewY: (y: number) => number;
 };
 
-const tools = stringManager.getA11yStrings().tools;
+const tools = StringManager.getInstance().getA11yStrings().common.tools;
 
 export class ZerosVisualization extends Node {
   private readonly options: ZerosVisualizationOptions;

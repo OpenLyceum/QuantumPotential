@@ -4,7 +4,7 @@ import { Text, VBox } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { Dialog } from "scenerystack/sim";
 import { HSlider, RectangularPushButton } from "scenerystack/sun";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import type { ScreenModel } from "../model/ScreenModels.js";
 import { FLAT_PANEL_PUSH_BUTTON_OPTIONS } from "../QuantumPotentialButtonOptions.js";
@@ -13,15 +13,17 @@ import { QuantumPotentialDescriber } from "./accessibility/QuantumPotentialDescr
 import { PotentialHandlesLayer } from "./handles/PotentialHandlesLayer.js";
 import { QuantumPotentialNumberControl } from "./QuantumPotentialNumberControl.js";
 
+const potentialStrings = StringManager.getInstance().getPotentialStrings();
+
 /** The gear is available only with ?dev, as in Totality's Quantum Bound States. */
 export function createConfigurePotentialButton(model: ScreenModel): RectangularPushButton {
   const button = new RectangularPushButton({
     ...FLAT_PANEL_PUSH_BUTTON_OPTIONS,
-    content: new Text(stringManager.configurePotentialIconStringProperty, {
+    content: new Text(potentialStrings.configurePotentialIconStringProperty, {
       font: new PhetFont(22),
       fill: QuantumPotentialColors.textFillProperty,
     }),
-    accessibleName: stringManager.configurePotentialStringProperty,
+    accessibleName: potentialStrings.configurePotentialStringProperty,
     xMargin: 5,
     yMargin: 1,
     listener: () => {
@@ -57,11 +59,11 @@ export function createConfigurePotentialButton(model: ScreenModel): RectangularP
       });
 
       const dialog = new Dialog(new VBox({ spacing: 14, align: "left", children: controls }), {
-        title: new Text(stringManager.configurePotentialStringProperty, {
+        title: new Text(potentialStrings.configurePotentialStringProperty, {
           font: new PhetFont({ size: 18, weight: "bold" }),
           fill: QuantumPotentialColors.textFillProperty,
         }),
-        accessibleName: stringManager.configurePotentialStringProperty,
+        accessibleName: potentialStrings.configurePotentialStringProperty,
         fill: QuantumPotentialColors.controlPanelBackgroundColorProperty,
         stroke: QuantumPotentialColors.controlPanelStrokeColorProperty,
         closeButtonColor: QuantumPotentialColors.textFillProperty,

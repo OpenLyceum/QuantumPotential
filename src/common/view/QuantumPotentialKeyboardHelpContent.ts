@@ -26,11 +26,11 @@ import {
   TimeControlsKeyboardHelpSection,
   TwoColumnKeyboardHelpContent,
 } from "scenerystack/scenery-phet";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 
 export class QuantumPotentialKeyboardHelpContent extends TwoColumnKeyboardHelpContent {
   public constructor() {
-    const strings = stringManager.getKeyboardShortcutsStrings();
+    const strings = StringManager.getInstance().getKeyboardHelpStrings();
 
     // Energy-level selection on the energy chart (see EnergyChartNode.setupKeyboardNavigation). This is the
     // sim-specific section, like Quantum Bound States' Reference Line section.

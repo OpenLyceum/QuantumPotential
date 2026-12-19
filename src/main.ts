@@ -24,7 +24,7 @@ import { Tandem } from "scenerystack/tandem";
 import { NumericalMethod } from "./common/model/NumericalMethod.js";
 import { Schrodinger1DSolver } from "./common/model/Schrodinger1DSolver.js";
 import Logger from "./common/utils/Logger.js";
-import stringManager from "./i18n/StringManager.js";
+import { StringManager } from "./i18n/StringManager.js";
 import { IntroScreen } from "./intro/IntroScreen.js";
 import { ManyWellsScreen } from "./many-wells/ManyWellsScreen.js";
 import { OneWellScreen } from "./one-well/OneWellScreen.js";
@@ -34,7 +34,7 @@ import quantumPotentialQueryParameters from "./preferences/quantumPotentialQuery
 import { TwoWellsScreen } from "./two-wells/TwoWellsScreen.js";
 
 function launch(): void {
-  const screenNames = stringManager.getScreenNames();
+  const screenNames = StringManager.getInstance().getScreenNames();
   const quantumPotentialPreferences = new QuantumPotentialPreferencesModel(Tandem.ROOT.createTandem("preferences"));
 
   const screens = [
@@ -60,7 +60,7 @@ function launch(): void {
     }),
   ];
 
-  const sim = new Sim(stringManager.getTitleStringProperty(), screens, {
+  const sim = new Sim(StringManager.getInstance().getTitleStringProperty(), screens, {
     preferencesModel: new PreferencesModel({
       visualOptions: {
         // Adds a "Projector Mode" toggle in Preferences → Visual

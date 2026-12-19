@@ -15,7 +15,7 @@ import { Orientation } from "scenerystack/phet-core";
 import { StringUtils } from "scenerystack/phetcommon";
 import { Line, Node, Path, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import type { PotentialType } from "../model/PotentialFunction.js";
 import type { ScreenModel } from "../model/ScreenModels.js";
@@ -25,7 +25,9 @@ import { CoalescedUpdate } from "./CoalescedUpdate.js";
 import type { ScreenViewState } from "./ScreenViewStates.js";
 import { StatisticsIndicator } from "./StatisticsIndicator.js";
 
-const a11y = stringManager.getA11yStrings();
+const chartStrings = StringManager.getInstance().getChartStrings();
+
+const a11y = StringManager.getInstance().getA11yStrings().common;
 
 export class WavenumberChartNode extends Node {
   private readonly model: ScreenModel;
@@ -127,7 +129,7 @@ export class WavenumberChartNode extends Node {
     this.addChild(this.backgroundRect);
 
     // Create title label
-    this.titleLabel = new Text(a11y.visible.wavenumberDistributionStringProperty, {
+    this.titleLabel = new Text(chartStrings.wavenumberDistributionStringProperty, {
       font: new PhetFont({ size: 16, weight: "bold" }),
       fill: QuantumPotentialColors.labelFillProperty,
       centerX: this.chartWidth / 2,
@@ -163,8 +165,8 @@ export class WavenumberChartNode extends Node {
 
     // RMS spread arrow and the average and RMS readouts
     this.wavenumberStatistics = new StatisticsIndicator(this.plotContentNode, this, {
-      averagePatternStringProperty: stringManager.averageWavenumberLabelStringProperty,
-      spreadPatternStringProperty: stringManager.rmsWavenumberLabelStringProperty,
+      averagePatternStringProperty: chartStrings.averageWavenumberLabelStringProperty,
+      spreadPatternStringProperty: chartStrings.rmsWavenumberLabelStringProperty,
       showAverageLine: false,
       labelLeft: this.chartMargins.left + 10,
       labelTop: this.chartMargins.top + 5,
@@ -275,7 +277,7 @@ export class WavenumberChartNode extends Node {
     this.xTickLabelSet = xTickLabelsNode;
 
     // Y-axis label, hugging the plot since this axis has no tick labels
-    const yAxisLabel = new Text(stringManager.momentumDensityAxisStringProperty, {
+    const yAxisLabel = new Text(chartStrings.momentumDensityAxisStringProperty, {
       font: new PhetFont(14),
       fill: QuantumPotentialColors.labelFillProperty,
       rotation: -Math.PI / 2,
@@ -285,7 +287,7 @@ export class WavenumberChartNode extends Node {
     axesNode.addChild(yAxisLabel);
 
     // X-axis label
-    const xLabelText = new Text(a11y.visible.wavenumberAxisStringProperty, {
+    const xLabelText = new Text(chartStrings.wavenumberAxisStringProperty, {
       font: new PhetFont(14),
       fill: QuantumPotentialColors.labelFillProperty,
       centerX: this.chartWidth / 2,

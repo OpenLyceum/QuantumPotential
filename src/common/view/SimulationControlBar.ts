@@ -9,7 +9,7 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { AlignBox, HBox, Node, Text, VBox } from "scenerystack/scenery";
 import { PhetFont, RestartButton, TimeControlNode } from "scenerystack/scenery-phet";
 import { HSlider } from "scenerystack/sun";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
 import { BaseModel } from "../model/BaseModel.js";
 import {
@@ -19,7 +19,10 @@ import {
 import { PANEL_SLIDER_OPTIONS } from "../QuantumPotentialControlOptions.js";
 import { defined } from "../utils/defined.js";
 
-const a11y = stringManager.getA11yStrings();
+const chartStrings = StringManager.getInstance().getChartStrings();
+const controlStrings = StringManager.getInstance().getControlStrings();
+
+const a11y = StringManager.getInstance().getA11yStrings().common;
 
 export class SimulationControlBar extends Node {
   private readonly model: BaseModel;
@@ -31,13 +34,13 @@ export class SimulationControlBar extends Node {
     this.model = model;
 
     // Time display
-    const timeLabel = new Text(stringManager.timeStringProperty, {
+    const timeLabel = new Text(controlStrings.timeStringProperty, {
       font: new PhetFont(14),
       fill: QuantumPotentialColors.textFillProperty,
     });
 
     const formattedTimeProperty = new DerivedProperty(
-      [this.model.timeProperty, stringManager.timeFormatStringProperty],
+      [this.model.timeProperty, chartStrings.timeFormatStringProperty],
       (time, format) => StringUtils.fillIn(format, { time: toFixed(time, 2) }),
     );
     this.timeText = new Text(formattedTimeProperty, {

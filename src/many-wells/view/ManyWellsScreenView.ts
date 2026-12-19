@@ -9,9 +9,11 @@ import type { TReadOnlyProperty } from "scenerystack/axon";
 import type { ScreenViewOptions } from "scenerystack/sim";
 import { PotentialType } from "../../common/model/PotentialFunction.js";
 import { BaseScreenView, type ScreenStringProperties } from "../../common/view/BaseScreenView.js";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import type { ManyWellsModel } from "../model/ManyWellsModel.js";
 import { ManyWellsViewState } from "./ManyWellsViewState.js";
+
+const infoStrings = StringManager.getInstance().getInfoStrings();
 
 export class ManyWellsScreenView extends BaseScreenView {
   private readonly viewState: ManyWellsViewState;
@@ -20,7 +22,8 @@ export class ManyWellsScreenView extends BaseScreenView {
     super(
       model,
       {
-        screenDescriptionStringProperty: stringManager.getScreenSummaryDescriptions().manyWellsStringProperty,
+        screenDescriptionStringProperty:
+          StringManager.getInstance().getManyWellsA11yStrings().screenSummary.playAreaStringProperty,
       },
       options,
     );
@@ -43,10 +46,10 @@ export class ManyWellsScreenView extends BaseScreenView {
    */
   protected getScreenStringProperties(): ScreenStringProperties {
     return {
-      titleStringProperty: stringManager.manyWellsStringProperty,
-      descriptionStringProperty: stringManager.manyWellsDescriptionStringProperty,
-      keyConceptsStringProperty: stringManager.manyWellsKeyConceptsStringProperty,
-      interactionsStringProperty: stringManager.manyWellsInteractionsStringProperty,
+      titleStringProperty: StringManager.getInstance().getScreenNames().manyWellsStringProperty,
+      descriptionStringProperty: infoStrings.manyWells.descriptionStringProperty,
+      keyConceptsStringProperty: infoStrings.manyWells.keyConceptsStringProperty,
+      interactionsStringProperty: infoStrings.manyWells.interactionsStringProperty,
     };
   }
 
@@ -54,14 +57,14 @@ export class ManyWellsScreenView extends BaseScreenView {
    * Get the common "Key Concepts" title string property.
    */
   protected getKeyConceptsTitleStringProperty(): TReadOnlyProperty<string> {
-    return stringManager.keyConceptsTitleStringProperty;
+    return infoStrings.keyConceptsStringProperty;
   }
 
   /**
    * Get the common "Interactions" title string property.
    */
   protected getInteractionsTitleStringProperty(): TReadOnlyProperty<string> {
-    return stringManager.interactionsTitleStringProperty;
+    return infoStrings.interactionsStringProperty;
   }
 
   /**

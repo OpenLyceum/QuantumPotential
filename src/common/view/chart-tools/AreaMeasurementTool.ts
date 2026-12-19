@@ -10,12 +10,15 @@ import { StringUtils } from "scenerystack/phetcommon";
 import { Circle, DragListener, KeyboardDragListener, Line, Node, Path, Rectangle, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { AriaLiveAnnouncer, Utterance, UtteranceQueue } from "scenerystack/utterance-queue";
-import stringManager from "../../../i18n/StringManager.js";
+import { StringManager } from "../../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../../QuantumPotentialColors.js";
 import QuantumConstants from "../../model/QuantumConstants.js";
 import type { ScreenModel } from "../../model/ScreenModels.js";
 import { SuperpositionType } from "../../model/SuperpositionType.js";
 import { defined } from "../../utils/defined.js";
+
+const chartStrings = StringManager.getInstance().getChartStrings();
+const unitStrings = StringManager.getInstance().getUnitStrings();
 
 // Create a global utteranceQueue instance for accessibility announcements
 // Using AriaLiveAnnouncer for screen reader support via aria-live regions
@@ -35,7 +38,7 @@ export type AreaMeasurementToolOptions = {
   parentNode: Node; // Reference to parent chart node for coordinate conversions
 };
 
-const tools = stringManager.getA11yStrings().tools;
+const tools = StringManager.getInstance().getA11yStrings().common.tools;
 
 export class AreaMeasurementTool extends Node {
   private readonly model: ScreenModel;
@@ -425,15 +428,14 @@ export class AreaMeasurementTool extends Node {
 
     // Update label
     if (probability !== null) {
-      this.areaLabel.string = stringManager.percentageValueStringProperty.value.replace(
-        "{{value}}",
-        toFixed(probability, 1),
-      );
+      this.areaLabel.string = StringUtils.fillIn(unitStrings.percentageValueStringProperty, {
+        value: toFixed(probability, 1),
+      });
       // Position label at the center between markers, near the top
       this.areaLabel.centerX = (leftViewX + rightViewX) / 2;
       this.areaLabel.top = chartMargins.top + 35;
     } else {
-      this.areaLabel.string = stringManager.notAvailableStringProperty.value;
+      this.areaLabel.string = chartStrings.notAvailableStringProperty.value;
     }
   }
 

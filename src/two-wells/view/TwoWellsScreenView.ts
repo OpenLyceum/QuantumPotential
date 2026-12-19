@@ -7,9 +7,11 @@ import type { TReadOnlyProperty } from "scenerystack/axon";
 import type { ScreenViewOptions } from "scenerystack/sim";
 import { PotentialType } from "../../common/model/PotentialFunction.js";
 import { BaseScreenView, type ScreenStringProperties } from "../../common/view/BaseScreenView.js";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import type { TwoWellsModel } from "../model/TwoWellsModel.js";
 import { TwoWellsViewState } from "./TwoWellsViewState.js";
+
+const infoStrings = StringManager.getInstance().getInfoStrings();
 
 export class TwoWellsScreenView extends BaseScreenView {
   private readonly viewState: TwoWellsViewState;
@@ -18,7 +20,8 @@ export class TwoWellsScreenView extends BaseScreenView {
     super(
       model,
       {
-        screenDescriptionStringProperty: stringManager.getScreenSummaryDescriptions().twoWellsStringProperty,
+        screenDescriptionStringProperty:
+          StringManager.getInstance().getTwoWellsA11yStrings().screenSummary.playAreaStringProperty,
       },
       options,
     );
@@ -40,10 +43,10 @@ export class TwoWellsScreenView extends BaseScreenView {
    */
   protected getScreenStringProperties(): ScreenStringProperties {
     return {
-      titleStringProperty: stringManager.twoWellsStringProperty,
-      descriptionStringProperty: stringManager.twoWellsDescriptionStringProperty,
-      keyConceptsStringProperty: stringManager.twoWellsKeyConceptsStringProperty,
-      interactionsStringProperty: stringManager.twoWellsInteractionsStringProperty,
+      titleStringProperty: StringManager.getInstance().getScreenNames().twoWellsStringProperty,
+      descriptionStringProperty: infoStrings.twoWells.descriptionStringProperty,
+      keyConceptsStringProperty: infoStrings.twoWells.keyConceptsStringProperty,
+      interactionsStringProperty: infoStrings.twoWells.interactionsStringProperty,
     };
   }
 
@@ -51,14 +54,14 @@ export class TwoWellsScreenView extends BaseScreenView {
    * Get the common "Key Concepts" title string property.
    */
   protected getKeyConceptsTitleStringProperty(): TReadOnlyProperty<string> {
-    return stringManager.keyConceptsTitleStringProperty;
+    return infoStrings.keyConceptsStringProperty;
   }
 
   /**
    * Get the common "Interactions" title string property.
    */
   protected getInteractionsTitleStringProperty(): TReadOnlyProperty<string> {
-    return stringManager.interactionsTitleStringProperty;
+    return infoStrings.interactionsStringProperty;
   }
 
   /**

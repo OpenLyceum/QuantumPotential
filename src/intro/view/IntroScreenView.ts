@@ -11,10 +11,12 @@ import { BaseScreenView, type ScreenStringProperties } from "../../common/view/B
 import { EnergyChartNode } from "../../common/view/EnergyChartNode.js";
 import { WaveFunctionChartNode } from "../../common/view/WaveFunctionChartNode.js";
 import { WavenumberChartNode } from "../../common/view/WavenumberChartNode.js";
-import stringManager from "../../i18n/StringManager.js";
+import { StringManager } from "../../i18n/StringManager.js";
 import type { IntroModel } from "../model/IntroModel.js";
 import { INTRO_CONTROL_PANEL_WIDTH, IntroControlPanelNode } from "./IntroControlPanelNode.js";
 import { IntroViewState } from "./IntroViewState.js";
+
+const infoStrings = StringManager.getInstance().getInfoStrings();
 
 export class IntroScreenView extends BaseScreenView {
   private readonly viewState: IntroViewState;
@@ -26,7 +28,8 @@ export class IntroScreenView extends BaseScreenView {
     super(
       model,
       {
-        screenDescriptionStringProperty: stringManager.getScreenSummaryDescriptions().introStringProperty,
+        screenDescriptionStringProperty:
+          StringManager.getInstance().getIntroA11yStrings().screenSummary.playAreaStringProperty,
       },
       options,
     );
@@ -125,10 +128,10 @@ export class IntroScreenView extends BaseScreenView {
    */
   protected getScreenStringProperties(): ScreenStringProperties {
     return {
-      titleStringProperty: stringManager.introStringProperty,
-      descriptionStringProperty: stringManager.introDescriptionStringProperty,
-      keyConceptsStringProperty: stringManager.introKeyConceptsStringProperty,
-      interactionsStringProperty: stringManager.introInteractionsStringProperty,
+      titleStringProperty: StringManager.getInstance().getScreenNames().introStringProperty,
+      descriptionStringProperty: infoStrings.intro.descriptionStringProperty,
+      keyConceptsStringProperty: infoStrings.intro.keyConceptsStringProperty,
+      interactionsStringProperty: infoStrings.intro.interactionsStringProperty,
     };
   }
 
@@ -136,14 +139,14 @@ export class IntroScreenView extends BaseScreenView {
    * Get the common "Key Concepts" title string property.
    */
   protected getKeyConceptsTitleStringProperty(): TReadOnlyProperty<string> {
-    return stringManager.keyConceptsTitleStringProperty;
+    return infoStrings.keyConceptsStringProperty;
   }
 
   /**
    * Get the common "Interactions" title string property.
    */
   protected getInteractionsTitleStringProperty(): TReadOnlyProperty<string> {
-    return stringManager.interactionsTitleStringProperty;
+    return infoStrings.interactionsStringProperty;
   }
 
   /**
