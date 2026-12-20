@@ -129,7 +129,11 @@ deferred fleet-wide). Full convention:
 
 ## Compliance carve-outs
 
-None. This sim follows the template, the compliance audit and the skill probes without approved deviations.
+- `biome.json`: one override turns `noConsole` off in `tests/accuracy/**` (the hand-run accuracy scripts print their reports); another makes `noNonNullAssertion` an error in `src/**` and `scripts/**`, stricter than the template.
+- `test:accuracy`: the exhaustive solver-vs-exact accuracy suite (`tests/accuracy/README.md`); hand-run, not in CI.
+- `test:coulomb`: focused hand-run accuracy diagnostic for the Coulomb potential.
+- `test:double-well`: focused hand-run accuracy diagnostic for the double well.
+- `test:multi-square-well`: focused hand-run accuracy diagnostic for the multiple square well.
 
 ## Design decisions
 
