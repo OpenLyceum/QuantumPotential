@@ -6,7 +6,7 @@ conventions and gotchas that AI assistants and humans both need are in [`AGENTS.
 Fleet-wide SceneryStack conventions (bootstrap import chain, layout, lint, CI) live in
 `OpenLyceum/.github/AGENTS.md` and are not repeated here.
 
-## Structure
+## Architecture
 
 ```
 src/
@@ -45,9 +45,9 @@ src/
 └── {intro,one-well,two-wells,many-wells}/  # <Screen>.ts, model/<Screen>Model.ts, view/…
 ```
 
-## Model
+## Key design decisions
 
-### Screen models
+### Screen models and template methods
 
 Every screen model extends `BaseModel`, which owns the Properties all screens share (potential type,
 width, depth, offset, mass, selected level, superposition, time). Subclasses add their own Properties and
@@ -168,24 +168,26 @@ closed-form coefficients for the harmonic oscillator.
    `solver-robustness.test.ts`, and a Numerov comparison in `analytical-vs-numerical.test.ts` if it is
    not exactly solvable in elementary functions.
 
-## Testing
-
-- `npm test` runs the Vitest suite (CI), including `tests/memory-leak.test.ts` (screen models,
-  `SuperpositionDialog` Cancel/OK/Escape cycles, and `QuantumPotentialScreenSummaryContent`).
-- `npm run test:fuzz` (`tests/fuzz/fuzz.spec.ts`) runs the Playwright pointer/keyboard fuzz smoke test.
-- `npm run test:soak` (`tests/soak/headless.soak.ts` and `tests/soak/browser.spec.ts`) runs the by-hand
-  headless and browser memory-leak soaks.
-- `npm run check:architecture` (dependency-cruiser), `npm run test:architecture` (`tests/*.node-test.ts`),
-  and `npm run check:unused` (Knip, required in CI) enforce architecture and unused-code boundaries.
-- `npm run test:accuracy` and the other `test:*` scripts are slower, hand-run solver checks; see
-  `tests/accuracy/README.md`. The full test file list is in `AGENTS.md`.
-
-## Build and deployment
-
-Requires Node 26 (`engines.node` and `devEngines.runtime`). `npm run build` type-checks and builds with
-Vite; `npm run build:single` produces one self-contained `dist/index.html`. CI and deployment call Baton's
-reusable workflows (`.github/workflows/ci.yml`, `deploy.yml`).
-
 Shared controls depend on the model capabilities in `src/common/model/ScreenModels.ts`
 and the display contract in `src/common/view/BaseViewState.ts`. Concrete screen models
 implement those capabilities; shared code must not import concrete screen classes.
+
+## Testing
+
+- `npm test` (Vitest) covers:
+  - Closed-form and numerical solvers: `tests/common/model/analytical-solutions.test.ts`,
+    `analytical-vs-numerical.test.ts`, `numerov-solver.test.ts`, `coulomb-1d-analytical.test.ts`,
+    `solver-robustness.test.ts`, `wavefunction-derivatives.test.ts`, `wavenumber-transform.test.ts`,
+    `fft.test.ts`, `uncertainty.test.ts` and `bound-state-cache.test.ts`.
+  - Superpositions and wave packets: `tests/superposition-configuration.test.ts`,
+    `tests/common/model/time-evolved-superposition.test.ts`, `coherent-state.test.ts` and
+    `localized-wave-packet.test.ts`.
+  - Screen models, handles and UI helpers: `tests/screen-models.test.ts`, `screen-timing.test.ts`,
+    `initial-potential-parameters.test.ts`, `potential-handles.test.ts`,
+    `energy-level-control.test.ts`, `energy-level-precision.test.ts`, `coalesced-update.test.ts` and
+    `phase-colormap.test.ts`.
+  - Memory-leak regression (`tests/memory-leak.test.ts`): all four screen models,
+    `QuantumPotentialAlerter`, `SuperpositionDialog` Cancel/OK/Escape cycles and
+    `QuantumPotentialScreenSummaryContent`.
+- `npm run test:accuracy` (`tests/accuracy/README.md`) plus `test:coulomb`, `test:double-well` and
+  `test:multi-square-well` are slower hand-run solver diagnostics (not run in CI).

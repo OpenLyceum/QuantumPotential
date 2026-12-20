@@ -151,25 +151,9 @@ Deliberate departures from fleet conventions, kept here to explain them. No Bato
 
 ## Testing
 
-| Path | Purpose |
-|---|---|
-| `tests/memory-leak.test.ts` | Every screen model and the alerter are collected after `dispose()`; `SuperpositionDialog` is released on every exit (Cancel / OK cycles against a live model, string listener counts flat) |
-| `tests/screen-models.test.ts` | Screen defaults, `reset()`, deferred selection clamp, Pöschl–Teller wells |
-| `tests/initial-potential-parameters.test.ts` | Per-potential parameter presets on type switches and reset |
-| `tests/solver-robustness.test.ts` | Random settings × potentials × methods give finite, normalized states |
-| `tests/potential-handles.test.ts` | Every handle anchor lies on the solved curve and its drag mapping inverts |
-| `tests/{energy-level-control,energy-level-precision}.test.ts` | Energy-level picker and readout precision |
-| `tests/superposition-configuration.test.ts` | Superposition presets and coherent-displacement range |
-| `tests/common/model/analytical-solutions.test.ts` | Closed-form energies/normalization vs textbook formulas |
-| `tests/common/model/analytical-vs-numerical.test.ts` | Pöschl–Teller, Rosen–Morse, Eckart spectra vs fine-grid Numerov |
-| `tests/common/model/numerov-solver.test.ts` | Numerov invariants, closed-form spectra, tilted wells, FGH cross-check |
-| `tests/common/model/{coulomb-1d-analytical,coherent-state,localized-wave-packet}.test.ts` | Coulomb, coherent-state and wave-packet physics |
-| `tests/common/model/{bound-state-cache,uncertainty,fft}.test.ts` | Model and solver regressions |
-| `tests/common/model/wavefunction-derivatives.test.ts` | Grid fallbacks: curvature, central-difference ψ′, extrema, derivative arrays |
-| `tests/common/model/time-evolved-superposition.test.ts` | ψ(x,t) cache hits/invalidation; norm kept over time (analytical and Numerov) |
-| `tests/common/model/wavenumber-transform.test.ts` | φ(k) matches the closed-form infinite-well spectrum; Δx·Δk for the oscillator and every single well |
-| `tests/common/view/{coalesced-update,phase-colormap}.test.ts` | View helpers |
-| `tests/accuracy/` | Hand-run accuracy scripts (see Design decisions) |
+Run `npm test` for the Vitest solver, superposition, handle, view-helper and `tests/memory-leak.test.ts`
+suites; `npm run test:accuracy` runs the slower manual solver diagnostics (`tests/accuracy/README.md`).
+Full suite breakdown: [`doc/implementation-notes.md`](doc/implementation-notes.md#testing).
 
 ## Commands
 

@@ -1,397 +1,113 @@
-# Quantum Bound States - Teacher Guide
+# Quantum Potential — Model
+
+Educator-facing guide to the 1D Schrödinger bound-state equations, potential families, solvers and
+time-dependent superpositions. Architecture and implementation details are in
+[implementation-notes.md](./implementation-notes.md).
 
 ## Overview
 
-The Quantum Bound States simulation is an interactive educational tool designed to help students visualize and understand fundamental concepts in quantum mechanics. Students can explore how quantum particles behave when confined in various potential wells, observing wave functions, probability densities, and discrete energy levels in real time.
-
-This simulation solves the 1D time-independent Schrödinger equation in real time—using closed-form analytical solutions for single-well potentials and the double square well, and a Numerov shooting solver for smooth coupled and multi-well potentials—providing accurate representations of quantum mechanical systems that are often difficult to visualize from equations alone.
-
-## Target Audience
-
-- **Primary**: Upper-level undergraduate physics students (junior/senior level)
-- **Secondary**: Graduate students reviewing quantum mechanics fundamentals
-- **Supplementary**: Advanced high school physics students in AP or IB programs
-
-## Prerequisites
-
-Students should have familiarity with:
-
-- Basic calculus (derivatives, integrals)
-- Wave concepts (wavelength, frequency, amplitude)
-- Classical mechanics (energy, potential energy)
-- Complex numbers (helpful but not essential)
-
-## Learning Objectives
-
-After using this simulation, students should be able to:
-
-1. **Understand Quantum Confinement**
-   - Explain why quantum particles in confined spaces have discrete energy levels
-   - Relate boundary conditions to allowed energy states
-   - Predict qualitatively how changing well parameters affects energy levels
-
-2. **Interpret Wave Functions**
-   - Distinguish between wave function ψ and probability density |ψ|²
-   - Explain the physical meaning of nodes in wave functions
-   - Relate wave function shape to energy level
-
-3. **Apply the Correspondence Principle**
-   - Observe how quantum behavior approaches classical behavior at high quantum numbers
-   - Compare quantum and classical probability distributions
-
-4. **Explore Quantum Systems**
-   - Compare different potential well types (square, harmonic oscillator, Coulomb, etc.)
-   - Understand energy level spacing patterns in different potentials
-   - Investigate quantum tunneling in finite wells
-
-5. **Understand Superposition**
-   - Visualize how superposition states evolve in time
-   - Observe the difference between stationary states and superpositions
-   - Connect superposition to wave packet formation and spreading
-
-## Key Concepts Covered
-
-### 1. Wave-Particle Duality
-
-The simulation demonstrates that quantum particles are described by wave functions that spread over space, not point particles with definite positions.
-
-### 2. Quantization of Energy
-
-Students can see directly that only certain discrete energies are allowed for bound particles, unlike classical particles which can have any energy.
-
-### 3. Probability Interpretation
-
-The simulation clearly distinguishes between the wave function (which can be negative or complex) and the probability density (always positive), helping students understand Born's interpretation.
-
-### 4. Zero-Point Energy
-
-Even the ground state (n=0) has non-zero energy and a spread-out wave function, illustrating the quantum mechanical uncertainty principle.
-
-### 5. Quantum Tunneling
-
-In finite potential wells, students can observe wave function penetration into classically forbidden regions.
-
-### 6. Time Evolution
-
-Stationary states don't change shape (only phase), while superposition states evolve dynamically, showing periodic behavior.
-
-## Suggested Classroom Activities
-
-### Activity 1: Introduction to Quantum Wells (30-45 minutes)
-
-**Objective**: Familiarize students with the interface and basic quantum concepts.
-
-**Instructions**:
-
-1. Start with the infinite square well potential
-2. Have students observe the ground state (n=0):
-   - Note the number of nodes (zero)
-   - Observe the probability distribution
-   - Record the energy value
-3. Progress through excited states (n=1, 2, 3...):
-   - Count nodes (should equal the quantum number n)
-   - Notice increasing energy
-   - Observe more oscillations in higher states
-4. Change the well width:
-   - Wider well → lower energies (inversely proportional to L²)
-   - Narrower well → higher energies
-
-**Discussion Questions**:
-
-- Why can't the particle have zero energy?
-- Why does a wider well have lower energy levels?
-- What determines the number of nodes in a wave function?
-
-### Activity 2: Comparing Potential Wells (45-60 minutes)
-
-**Objective**: Understand how different potentials create different energy level patterns.
-
-**Instructions**:
-
-1. Compare three systems with similar spatial extent:
-   - Infinite square well
-   - Finite square well
-   - Harmonic oscillator
-2. For each, observe:
-   - Ground state energy
-   - Energy level spacing (constant, increasing, or decreasing)
-   - Wave function penetration into walls
-3. Create a table comparing energy level spacings
-
-**Expected Observations**:
-
-- Square well: Energy spacing increases with n
-- Harmonic oscillator: Energy levels are equally spaced
-- Finite square well: Similar to infinite well but with tunneling into walls
-
-**Discussion Questions**:
-
-- Why does the harmonic oscillator have equally spaced levels?
-- What physical systems are approximated by harmonic oscillators?
-- How does tunneling affect energy levels in finite wells?
-
-### Activity 3: The 1D Coulomb Model (45-60 minutes)
-
-**Objective**: Connect 1D quantum mechanics to real atomic systems.
-
-**Instructions**:
-
-1. Select the 1D Coulomb potential
-2. Observe the energy levels:
-   - Note they get closer together at higher n
-   - Compare to the Bohr model formula: E_n = -13.6 eV / n²
-3. Examine wave functions:
-   - Ground state (N=1): a node at the singular origin, with a peak on either side
-   - Excited states: increasing nodes on each side
-
-**Discussion Questions**:
-
-- How do these energy levels compare to experimental atomic spectra?
-- Why are higher energy levels closer together?
-- What is the physical interpretation of the wave function at the nucleus?
-
-### Activity 4: Superposition and Time Evolution (60 minutes)
-
-**Objective**: Understand quantum superposition and time-dependent behavior.
-
-**Instructions**:
-
-1. Start with a single eigenstate:
-   - Enable time evolution
-   - Observe: no change in probability density (only phase changes)
-2. Switch to a two-state superposition (ψ₀ + ψ₁):
-   - Enable time evolution
-   - Observe oscillating probability distribution
-   - Measure the oscillation period
-3. Try a localized wave packet:
-   - Observe spreading over time
-   - Notice how it bounces between walls
-4. Compare coherent state behavior to wave packets
-
-**Discussion Questions**:
-
-- Why don't single eigenstates evolve in time?
-- What determines the oscillation frequency of superpositions?
-- How does wave packet spreading relate to the uncertainty principle?
-- What is the difference between a coherent state and a general wave packet?
-
-### Activity 5: Double Well and Tunneling (60 minutes)
-
-**Objective**: Explore quantum tunneling and energy splitting in coupled systems.
-
-**Instructions**:
-
-1. On the Two Wells screen, select the double square well potential
-2. Examine the ground state:
-   - Observe symmetric wave function
-   - Note penetration through the central barrier
-3. Examine the first excited state:
-   - Observe antisymmetric wave function
-   - Compare energy to ground state (very close)
-4. Drag the separation and depth handles on the potential:
-   - Wider or taller barrier → smaller energy splitting
-   - Narrower or lower barrier → larger energy splitting
-5. Repeat with the smooth double Pöschl–Teller wells and compare
-
-**Discussion Questions**:
-
-- How does tunneling enable energy level splitting?
-- What molecules exhibit double-well behavior (e.g., ammonia)?
-- How would you create a localized state in one well?
-
-### Activity 6: Multi-Well Systems and Band Structure (Optional, Advanced)
-
-**Objective**: Introduce concepts of band structure in solids.
-
-**Instructions**:
-
-1. Use the "Many Wells" screen with square wells (or the smooth Pöschl–Teller wells)
-2. Start with 2 wells, then increase to 3, 4, 5...
-3. Observe how energy levels split into bands
-4. Notice how more wells create more closely spaced levels
-5. Turn on the electric field and watch the bands tilt and the states localize
-
-**Discussion Questions**:
-
-- How does this relate to electrons in crystalline solids?
-- What happens in the limit of infinite wells (solid)?
-- How do energy bands relate to electrical conductivity?
-
-## Common Student Misconceptions
-
-### Misconception 1: "The wave function is the particle's trajectory"
-
-**Reality**: The wave function ψ(x) is NOT a trajectory. It's a probability amplitude. The particle doesn't "move along" the wave function.
-
-**How to Address**: Emphasize that |ψ(x)|² gives the probability of finding the particle at position x if we measure it. Show that eigenstates don't evolve in time, yet students can verify the particle exists.
-
-### Misconception 2: "Nodes mean the particle can never be there"
-
-**Reality**: For stationary states, nodes are indeed positions where the particle will never be found. However, stress this is a quantum mechanical prediction that differs from classical thinking.
-
-**How to Address**: Have students examine probability densities and note that ∫|ψ|²dx = 1 even with nodes. Discuss quantum measurement and what it means to "find" a particle.
-
-### Misconception 3: "Higher energy means faster motion"
-
-**Reality**: In quantum mechanics, energy eigenstates are stationary states. Higher energy relates to more oscillations in the wave function, not classical velocity.
-
-**How to Address**: Use time evolution of wave packets to show actual motion. Compare classical kinetic energy E = ½mv² to quantum energy determined by wave function curvature.
-
-### Misconception 4: "The particle is spread out in space"
-
-**Reality**: This is a subtle philosophical point. Before measurement, we only have probabilities. Upon measurement, we get a definite position.
-
-**How to Address**: Discuss the measurement problem in quantum mechanics. Avoid being dogmatic, but emphasize the operational definition: |ψ|² predicts measurement outcomes.
-
-### Misconception 5: "Quantum mechanics only applies to small things"
-
-**Reality**: Quantum mechanics is fundamental; classical mechanics is an approximation.
-
-**How to Address**: Show that at high quantum numbers (n >> 1), probability distributions approach classical predictions (correspondence principle). Discuss why we don't see quantum effects in everyday objects.
-
-## Teaching Tips
-
-### Tip 1: Start Simple
-
-Begin with the infinite square well, the simplest case. Build intuition before introducing complications like finite wells or more complex potentials.
-
-### Tip 2: Connect to Mathematical Formalism
-
-Have students predict qualitative behavior using their knowledge of differential equations before exploring with the simulation. Then verify predictions.
-
-### Tip 3: Use Guided Discovery
-
-Rather than lecturing, pose questions and let students discover patterns by manipulating the simulation. This builds deeper understanding.
-
-### Tip 4: Compare and Contrast
-
-Constantly compare different potentials, different quantum numbers, and quantum vs. classical behavior. Pattern recognition aids learning.
-
-### Tip 5: Address the Math-Physics Connection
-
-Help students connect the abstract mathematics (solving differential equations) to the physical visualizations in the simulation.
-
-### Tip 6: Leverage Interactive Features
-
-Have students directly manipulate potentials by clicking and dragging. This kinesthetic interaction enhances engagement and understanding.
-
-### Tip 7: Use Superpositions Carefully
-
-Superposition is conceptually challenging. Master eigenstates first, then introduce superpositions as advanced topics.
-
-### Tip 8: Discuss Limitations
-
-Be transparent about the 1D approximation. Discuss when 1D models are good approximations (e.g., quantum wells in semiconductors) and when 3D is essential.
-
-## Assessment Ideas
-
-### Formative Assessment
-
-- Observation of student manipulation and exploration
-- Think-pair-share discussions after each activity
-- Exit tickets with one concept learned and one question
-- Predict-observe-explain worksheets
-
-### Summative Assessment Questions
-
-**Conceptual Questions**:
-
-1. Explain why a particle in a box cannot have zero energy.
-2. How does the spacing of energy levels differ between a square well and a harmonic oscillator? Why?
-3. Describe what happens to energy levels as the width of a square well increases.
-4. What is the physical meaning of a node in a wave function?
-
-**Quantitative Questions**:
-
-1. For an infinite square well of width L, if doubling the width, how do the energies change?
-2. In a harmonic oscillator, if E₁ - E₀ = 0.5 eV, what is E₂ - E₁?
-3. Estimate the number of nodes in the n=5 state of a square well.
-
-**Application Questions**:
-
-1. How does this simulation relate to electrons in quantum dots?
-2. Explain how the double well model relates to molecular bonding.
-3. How might multi-well potentials model electrons in crystalline solids?
-
-## Technical Requirements
-
-- **Browser**: Modern web browser (Chrome, Firefox, Safari, Edge)
-- **Internet**: Required for initial load (or use downloaded HTML file)
-- **Display**: Minimum 1024x768 resolution recommended
-- **Input**: Mouse or touchscreen for interactive manipulation
-- **Performance**: No special hardware required; runs on standard computers and tablets
-
-## Troubleshooting
-
-**Problem**: Simulation runs slowly
-
-- Try reducing the number of wells in multi-well configurations
-- Close other browser tabs
-- Update graphics drivers
-
-**Problem**: Controls are unresponsive
-
-- Refresh the page
-- Check browser console for errors
-- Try a different browser
-
-**Problem**: Wave functions look incorrect
-
-- This is likely a student misunderstanding of complex-valued wave functions
-- Switch to probability density view to show always-positive |ψ|²
-
-## Additional Resources
-
-### For Students
-
-- Griffiths, D. J., & Schroeter, D. F. (2018). _Introduction to Quantum Mechanics_ (3rd ed.). Cambridge University Press.
-- Khan Academy: Quantum Physics (free online resource)
-- MIT OpenCourseWare: 8.04 Quantum Physics I
-
-### For Teachers
-
-- PhET Teacher Resources: https://phet.colorado.edu/en/teaching-resources
-- American Association of Physics Teachers: Quantum Mechanics resources
-- Journal of Chemical Education: Articles on teaching quantum mechanics
-
-### Related Simulations
-
-- PhET Quantum Bound States (inspiration for this project)
-- Quantum Wave Interference
-- Models of the Hydrogen Atom
-
-## Alignment with Standards
-
-### AP Physics 2
-
-- Big Idea 1: Objects and systems have properties such as mass and charge
-- Big Idea 5: Changes that occur as a result of interactions are constrained by conservation laws
-- Topic 7.6: Photons and Atomic Transitions
-- Topic 7.7: Wave Functions and Probability
-
-### IB Physics HL
-
-- Topic 7: Atomic, nuclear and particle physics
-- Topic 12: Quantum and nuclear physics (HL)
-- Option C: Imaging (wave-particle duality)
-
-### University Learning Outcomes
-
-- Modern Physics courses (typically 3rd year undergraduate)
-- Quantum Mechanics I and II
-- Physical Chemistry (quantum chemistry)
-
-## Feedback and Support
-
-For technical issues, educational feedback, or suggestions for improvement:
-
-- GitHub Issues: https://github.com/OpenLyceum/QuantumPotential/issues
-- Email: [Contact repository maintainer]
-
-## License
-
-This simulation is provided under the GNU AGPL v3 (`AGPL-3.0-or-later`) license and is free for educational use.
-
-## Acknowledgments
-
-This simulation was inspired by PhET Interactive Simulations, particularly their Quantum Bound States simulation, which has been a valuable educational resource for teaching quantum mechanics to students worldwide.
+Quantum Potential solves the one-dimensional time-independent Schrödinger equation
+
+\[
+-\frac{\hbar^2}{2m}\frac{d^2\psi_n(x)}{dx^2} + V(x)\,\psi_n(x) = E_n\,\psi_n(x)
+\]
+
+live as the learner reshapes potential wells, adjusts particle mass or forms superpositions across
+four screens:
+
+1. **Intro** — single-well stationary eigenstates `ψ_n(x)`, probability densities `|ψ_n(x)|²` and
+   discrete energy eigenvalues `E_n` across ten closed-form potentials.
+2. **One Well** — adds time-dependent superpositions `Ψ(x, t) = ∑ c_n e^{iφ_n} ψ_n(x) e^{−i E_n t / ħ}`,
+   wavenumber-space distributions `|φ(k)|²`, expectation/uncertainty overlays (`⟨x⟩ ± σ_x`,
+   `⟨k⟩ ± σ_k`), classical probability comparisons and calculus tools (area, `ψ′`, `ψ″`, zeros,
+   phase).
+3. **Two Wells** — symmetric/antisymmetric tunnel splitting and two-state Rabi-like oscillation in
+   double square wells and smooth double Pöschl–Teller wells.
+4. **Many Wells** — `N = 1–10` coupled square or Pöschl–Teller wells forming energy bands, with an
+   optional uniform electric field `ℰ` (`V_field = eℰx`) demonstrating band tilting and
+   Wannier–Stark localization.
+
+## Units and constants
+
+Solvers compute internally in SI (`m`, `J`, `kg`, `QuantumPotentialConstants.ts`:
+`ħ = 1.054 571 817 × 10⁻³⁴ J·s`, `m_e = 9.109 383 56 × 10⁻³¹ kg`,
+`e = 1.602 176 634 × 10⁻¹⁹ C`) and convert to display units (`nm`, `eV`, `nm⁻¹/²`) at model query
+boundaries (`ψ_nm(x) = ψ_SI(x) / √(10⁹)` so `∫ |ψ_nm|² dx_nm = 1`). All charts span `x ∈ [−4, 4] nm`
+(`BaseModel.CHART_HALF_RANGE_NM`); `timeProperty` advances in femtoseconds (`1 fs/s` at `1×` speed).
+
+## Potential families and solvers
+
+### Closed-form potentials (Intro, One Well and Double Square Well)
+
+Eleven potential types use exact or transcendental closed-form `AnalyticalSolution` classes under
+`src/common/model/analytical-solutions/`:
+
+| Potential | `V(x)` shape | Spectrum / eigenfunctions |
+|---|---|---|
+| Infinite Square Well | `0` on `\|x\| < L/2`, `∞` outside | `E_n = (n+1)² π² ħ² / (2m L²)`; sine/cosine modes (`n = 0, 1, …`) |
+| Finite Square Well | `−V₀` on `\|x\| < L/2`, `0` outside | Even/odd transcendental matching with evanescent `e^{−κ\|x\|}` tails |
+| Harmonic Oscillator | `½ k x²` | `E_n = ħω(n + ½)`, `ω = √(k/m)`; Hermite–Gaussian eigenstates |
+| Morse | `D_e (1 − e^{−a(x − x_e)})² − D_e` | Anharmonic `E_n` with decreasing level spacing up to dissociation; generalized Laguerre states |
+| Pöschl–Teller | `−V₀ sech²(x / a)` | Exact `sech^λ` / Gegenbauer bound states |
+| Rosen–Morse | `−V₀ sech²(x / a) + B tanh(x / a)` | Asymmetric smooth step+well; Jacobi-polynomial bound states |
+| Eckart | Smooth asymmetric barrier/well | Hypergeometric bound states where well depth supports binding |
+| Asymmetric Triangle | Infinite wall at `x = 0`, linear `F x` for `x > 0` | Airy-function zeros `Ai(−ζ_n) = 0`, `E_n ∝ (F² ħ² / m)^{1/3}` |
+| Symmetric Triangular | `V₀ \|x\| / (L/2)` V-shaped well | Even (`Ai′(−ζ) = 0`) and odd (`Ai(−ζ) = 0`) Airy eigenstates |
+| 1D Coulomb | `−α / \|x\|` | Odd-parity hydrogenic radial modes vanishing at `x = 0`, `E_N = −m α² / (2 ħ² N²)` (`N = 1, 2, …`, doubly degenerate per `\|x\|` lobe pair in 1D; odd-parity branch selected so `ψ(0) = 0` is normalizable) |
+| Double Square Well | Two finite wells of width `L`, depth `V₀`, gap `s` | Exact piecewise trigonometric/hyperbolic matching across all five regions, resolving tiny tunnel splittings `ΔE = E₁ − E₀` |
+
+### Numerical shooting solver (Double Pöschl–Teller and Many Wells)
+
+Potentials without elementary closed forms — **Double Pöschl–Teller** on Two Wells, **Multi-Square
+Well** and **Multi-Pöschl–Teller** (`N = 1–10` wells, with or without electric field `eℰx`) on Many
+Wells — are solved by a **Numerov shooting** method (`src/common/model/numerov/`):
+
+1. Cell-averages `V(x)` on an odd grid (`?numberOfPoints=1001` by default, refined to `Δx ≤ 8 pm`,
+   over `±max(4 nm, halfStructureWidth + 1.5 nm)`).
+2. Counts Sturm nodes to bracket every bound eigenvalue below the continuum threshold, exploiting
+   parity symmetry when `ℰ = 0` and log-derivative matching at an interior turning point when tilted.
+3. Refines eigenfunctions by inverse iteration and trapezoidal normalization.
+
+A Fourier Grid Hamiltonian solver (`FGHSolver.ts`, `?numericalMethod=fgh`) is available as an
+independent spectral cross-check.
+
+## Superpositions, momentum space and classical comparison
+
+- **Superpositions and presets.** Stationary states (`c_k = 1`) have time-independent `|Ψ(x, t)|²`
+  and rotating complex phase `e^{−i E_k t / ħ}`. Two-state superpositions beat at angular frequency
+  `ω = (E_m − E_n)/ħ` (tunnel oscillation between left and right wells on Two Wells). On One Well,
+  spatial wave-packet presets (localized, moving, two-lobed) project a target spatial profile onto
+  the solved bound basis (`LocalizedWavePacket.ts`), while the **Coherent** preset uses exact
+  Poissonian oscillator weights for the harmonic oscillator (and a Gaussian-weighted eigenstate
+  packet for other wells).
+- **Wavenumber distribution.** `WavenumberTransform.ts` evaluates the Fourier transform
+  `φ(k) = (2π)^{−1/2} ∫ Ψ(x, t) e^{−ikx} dx` to display `|φ(k)|²` and verify `σ_x σ_k ≥ ½`.
+- **Classical probability overlay.** Inside classically allowed intervals (`E > V(x)`), the
+  classical residence-time density `P_cl(x) ∝ 1 / √(E − V(x))` (`ClassicalProbability.ts`) is
+  regularized at turning points (`E − V` floored at `1 %` of peak kinetic energy) and normalized to
+  unit area for direct correspondence-principle comparison at large `n`.
+
+## Simplifications and assumptions
+
+- **Single non-relativistic spinless particle in 1D.** Spin, magnetic interactions, spontaneous
+  radiative transitions between levels and multi-electron Pauli/Coulomb interactions (on Many Wells)
+  are omitted.
+- **Bound-state subspace projection.** Time evolution expands only over discrete bound eigenstates;
+  continuum scattering/ionization above the barrier top is not included (see sibling simulation
+  `QuantumScattering` for 1D continuum tunneling and wave packets).
+- **Regularized 1D Coulomb origin and classical turning points.** The bare `−α/|x|` singularity at
+  `x = 0` admits normalizable finite-energy states via the Dirichlet `ψ(0) = 0` hydrogenic `s`-wave
+  reduction, and classical `1/v` divergences at `V(x) = E` are regularized by `0.01 K_max`.
+
+## References
+
+- D. J. Griffiths & D. F. Schroeter, *Introduction to Quantum Mechanics*, 3rd ed. (Cambridge
+  University Press, 2018) — 1D bound states, harmonic oscillator, finite/double wells and WKB /
+  classical correspondence.
+- S. Flügge, *Practical Quantum Mechanics* (Springer, 1971) — exact solutions for Morse,
+  Pöschl–Teller, Rosen–Morse, Eckart and linear/Airy potentials.
+- B. R. Johnson, "New numerical methods applied to solving the one-dimensional eigenvalue problem,"
+  *Journal of Chemical Physics* **67**, 4086–4093 (1977) — renormalized Numerov node-counting
+  method.
+- PhET Interactive Simulations, *Quantum Bound States* (Java original) — pedagogical inspiration for
+  the four-screen progression.
