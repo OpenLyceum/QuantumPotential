@@ -1,6 +1,8 @@
-# Quantum Potential Simulation
+# Quantum Potential
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+
+**[Launch the simulation](https://openlyceum.github.io/QuantumPotential/)**
 
 Explore the bound states of a quantum particle in a potential well. Drag the well, change its
 shape, and watch the energy levels, wave functions and probability densities respond in real
@@ -38,6 +40,10 @@ PhET *Quantum Bound States* simulation.
 
 ## Quick Start
 
+Requires **Node 26+** (run `nvm alias default 26` to select it locally). npm warns on
+older Node, where scripts may fail. In Claude Code cloud sessions, `.claude/hooks/session-start.sh`
+installs Node 26 and dependencies automatically.
+
 ```bash
 npm install
 npm run icons     # generate PWA icons on a fresh clone
@@ -53,23 +59,30 @@ Grid Hamiltonian) and `?numberOfPoints=3001` (odd grid size for the numerical so
 |---|---|
 | `npm start` / `npm run dev` | Start Vite dev server |
 | `npm run build` | Type-check + production build → `dist/` |
+| `npm run build:single` | Type-check + self-contained single-file HTML build |
 | `npm run preview` | Preview the production build locally |
 | `npm test` | Run Vitest unit tests (includes memory-leak suite) |
-| `npm run test:fuzz` | Optional Playwright fuzz smoke: pointer (`?fuzz`) + keyboard (`?fuzzBoard`), with `?ea`, 30s each |
+| `npm run test:watch` | Vitest in watch mode |
+| `npm run test:fuzz` | Playwright fuzz smoke: pointer (`?fuzz`) + keyboard (`?fuzzBoard`), with `?ea`, 30s each |
 | `npm run test:fuzz -- 90` | Same fuzz for 90 seconds (`--duration 90` or `FUZZ_DURATION=90` also work) |
 | `npm run test:fuzz:quick` | Shorter fuzz smoke (10s) |
 | `npm run test:fuzz:long` | Longer fuzz smoke (300s) |
-| `npm run check` | TypeScript type check |
-| `npm run lint` | Biome lint check |
-| `npm run check:unused` / `npm run knip` | Report unused files, exports, and dependencies (manual check) |
-| `npm run check:architecture` | dependency-cruiser layer and cycle rules on `src/` (manual check) |
+| `npm run test:soak` | By-hand leak soaks: headless, then browser |
+| `npm run test:soak:headless` | Headless soak only (`tests/soak/headless.soak.ts`) |
+| `npm run test:soak:browser` | Browser soak only (`tests/soak/browser.spec.ts`) |
+| `npm run test:architecture` | Node tests of the dependency-cruiser and Biome plugin rules |
+| `npm run check` | TypeScript type check (sources, scripts and tests) |
+| `npm run watch` | TypeScript type check in watch mode |
+| `npm run lint` | Biome check (warnings fail too) |
+| `npm run check:unused` / `npm run knip` | Report unused files, exports, and dependencies (also a required CI step) |
+| `npm run check:architecture` | dependency-cruiser layer and cycle rules on `src/` (also in pre-push, release and CI) |
 | `npm run format` | Auto-format all files |
 | `npm run fix` | Lint + auto-fix |
 | `npm run icons` | Regenerate PNG icons from `public/icons/icon.svg` |
-| `npm run release` | `check && lint && build && test`, then version patch + push tags |
+| `npm run release` | `check && lint && check:architecture && build && test`, then version patch + push tags |
 | `npm run clean` | Remove `dist/` |
 | `npm run test:accuracy` | Exhaustive solver-vs-exact accuracy suite (manual; see `tests/accuracy/README.md`) |
-| `npm run test:double-well` / `test:coulomb` / `test:multi-square-well` | Focused accuracy diagnostics (manual) |
+| `npm run test:double-well` / `npm run test:coulomb` / `npm run test:multi-square-well` | Focused accuracy diagnostics (manual) |
 
 ## Tech Stack
 
