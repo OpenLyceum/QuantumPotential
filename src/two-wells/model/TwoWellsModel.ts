@@ -12,7 +12,6 @@ import type { WellParameters } from "../../common/model/PotentialFunction.js";
 import { type GridConfig, PotentialType } from "../../common/model/PotentialFunction.js";
 import QuantumConstants from "../../common/model/QuantumConstants.js";
 import type { TwoWellsScreenModel } from "../../common/model/ScreenModels.js";
-import { SuperpositionType } from "../../common/model/SuperpositionType.js";
 import { defined } from "../../common/utils/defined.js";
 import Logger from "../../common/utils/Logger.js";
 import quantumPotentialQueryParameters from "../../preferences/quantumPotentialQueryParameters.js";
@@ -52,16 +51,10 @@ export class TwoWellsModel extends BaseModel implements TwoWellsScreenModel {
   private static readonly WELL_SEPARATION_MAX = 4.0;
 
   /**
-   * Default amplitude for superposition states.
-   * Normalized value for equal superposition (1/√2).
+   * Largest number of states to calculate, enough for every bound state of an electron. Heavier particles can bind
+   * more, and the energy chart then says that only the lowest ones are listed.
    */
-  private static readonly DEFAULT_SUPERPOSITION_AMPLITUDE = 0.7;
-
-  /**
-   * Number of states for double square well.
-   * Higher value needed to capture energy level splitting.
-   */
-  private static readonly NUM_STATES_DOUBLE_WELL = 80;
+  private static readonly NUM_STATES_DOUBLE_WELL = 250;
 
   /**
    * Number of grid points for double square well analytical solution.
@@ -81,12 +74,6 @@ export class TwoWellsModel extends BaseModel implements TwoWellsScreenModel {
       wellWidth: TwoWellsModel.DEFAULT_WELL_WIDTH,
       wellDepth: 13,
       wellWidthRange: new Range(TwoWellsModel.TWO_WELL_WIDTH_MIN, TwoWellsModel.TWO_WELL_WIDTH_MAX),
-      // Default to an equal superposition of the first two states
-      superpositionConfig: {
-        type: SuperpositionType.PSI_I_PSI_J,
-        amplitudes: [TwoWellsModel.DEFAULT_SUPERPOSITION_AMPLITUDE, TwoWellsModel.DEFAULT_SUPERPOSITION_AMPLITUDE],
-        phases: [0, 0],
-      },
     });
 
     // Initialize model-specific well parameters

@@ -13,7 +13,6 @@ import type { WellParameters } from "../../common/model/PotentialFunction.js";
 import { PotentialType } from "../../common/model/PotentialFunction.js";
 import QuantumConstants from "../../common/model/QuantumConstants.js";
 import type { ManyWellsScreenModel } from "../../common/model/ScreenModels.js";
-import { SuperpositionType } from "../../common/model/SuperpositionType.js";
 import { defined } from "../../common/utils/defined.js";
 import Logger from "../../common/utils/Logger.js";
 import quantumPotentialQueryParameters from "../../preferences/quantumPotentialQueryParameters.js";
@@ -86,16 +85,10 @@ export class ManyWellsModel extends BaseModel implements ManyWellsScreenModel {
   private static readonly ELECTRIC_FIELD_MAX = 0.625;
 
   /**
-   * Default amplitude for superposition states.
-   * Normalized value for equal superposition (1/√2).
+   * Largest number of states to calculate. It holds every bound state of an electron in ten of the widest and deepest
+   * wells; heavier particles bind more, and the energy chart then says that only the lowest ones are listed.
    */
-  private static readonly DEFAULT_SUPERPOSITION_AMPLITUDE = 0.7;
-
-  /**
-   * Number of states to calculate for multi-well potentials.
-   * Larger value needed due to energy level splitting.
-   */
-  private static readonly NUM_STATES = 80;
+  private static readonly NUM_STATES = 250;
 
   /**
    * Extra room (nm) on each side of the well array in the solver domain, for the evanescent tails.
@@ -126,12 +119,6 @@ export class ManyWellsModel extends BaseModel implements ManyWellsScreenModel {
       wellWidth: ManyWellsModel.DEFAULT_WELL_WIDTH,
       wellDepth: 12,
       wellWidthRange: new Range(ManyWellsModel.MANY_WELL_WIDTH_MIN, ManyWellsModel.MANY_WELL_WIDTH_MAX),
-      // Default to an equal superposition of the first two states
-      superpositionConfig: {
-        type: SuperpositionType.PSI_I_PSI_J,
-        amplitudes: [ManyWellsModel.DEFAULT_SUPERPOSITION_AMPLITUDE, ManyWellsModel.DEFAULT_SUPERPOSITION_AMPLITUDE],
-        phases: [0, 0],
-      },
     });
 
     // Initialize number of wells
@@ -200,8 +187,7 @@ export class ManyWellsModel extends BaseModel implements ManyWellsScreenModel {
     const wellWidth = this.wellWidthProperty.value * QuantumConstants.NM_TO_M;
     const mass = this.particleMassProperty.value * QuantumConstants.ELECTRON_MASS;
 
-    // Calculate number of states based on potential type
-    const numStates = ManyWellsModel.NUM_STATES; // Default for multi-well potentials
+    const numStates = ManyWellsModel.NUM_STATES;
 
     // The solver domain covers the whole structure plus a margin for the evanescent tails, and is never
     // narrower than the chart. A wide array extends past the chart edges (which clip it) rather than being

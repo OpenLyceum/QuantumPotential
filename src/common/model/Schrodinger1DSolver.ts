@@ -67,6 +67,19 @@ function cellAveragedPotential(potential: PotentialFunction, cellWidth: number):
   };
 }
 
+/** The result limited to its lowest numStates states, and marked as truncated if that leaves any out. */
+function truncateStates(result: BoundStateResult, numStates: number): BoundStateResult {
+  if (result.energies.length <= numStates) {
+    return result;
+  }
+  return {
+    ...result,
+    energies: result.energies.slice(0, numStates),
+    wavefunctions: result.wavefunctions.slice(0, numStates),
+    isTruncated: true,
+  };
+}
+
 /**
  * Main class for solving the 1D time-independent Schrödinger equation.
  */
@@ -186,13 +199,17 @@ export class Schrodinger1DSolver {
           gridConfig,
         );
       case PotentialType.DOUBLE_SQUARE_WELL:
-        return solveDoubleSquareWellAnalytical(
-          wellParams.wellWidth,
-          wellParams.wellDepth,
-          wellParams.wellSeparation,
-          mass,
+        // One extra state shows whether more are bound than were asked for
+        return truncateStates(
+          solveDoubleSquareWellAnalytical(
+            wellParams.wellWidth,
+            wellParams.wellDepth,
+            wellParams.wellSeparation,
+            mass,
+            numStates + 1,
+            gridConfig,
+          ),
           numStates,
-          gridConfig,
         );
       case PotentialType.MULTI_SQUARE_WELL:
         return solveMultiSquareWell(
@@ -284,6 +301,7 @@ export class Schrodinger1DSolver {
       mass / QuantumConstants.ELECTRON_MASS,
       energyMinEv,
       energyMaxEv,
+      numStates,
     );
 
     // Drop any state whose wave function could not be normalized. This only happens for the grid-limited
@@ -292,14 +310,14 @@ export class Schrodinger1DSolver {
     const wavefunctions: number[][] = [];
     solution.eigenvalues.forEach((energyEv, n) => {
       const psi = defined(solution.waveFunctionSolutions[n]);
-      if (energies.length < numStates && psi.every(Number.isFinite) && psi.some((value) => value !== 0)) {
+      if (psi.every(Number.isFinite) && psi.some((value) => value !== 0)) {
         energies.push(energyEv * QuantumConstants.EV_TO_JOULES);
         wavefunctions.push(psi.map((value) => value * NM_TO_M_WAVEFUNCTION_SCALE));
-      } else if (energies.length < numStates) {
+      } else {
         Logger.debug(`Numerov: dropped unnormalizable state at ${toFixed(energyEv, 3)} eV`);
       }
     });
-    return { ...empty, energies, wavefunctions };
+    return { ...empty, energies, wavefunctions, ...(solution.isTruncated && { isTruncated: true }) };
   }
 
   private solveFGH(

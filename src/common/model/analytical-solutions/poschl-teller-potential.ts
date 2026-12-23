@@ -25,20 +25,19 @@
  *   Classification of exactly solvable potentials including Pöschl-Teller.
  *
  * ENERGY EIGENVALUES:
- *   E_n = -V_0 [(λ - n - 1/2)/λ]²,  n = 0, 1, 2, ..., n_max
- *   where λ = a√(2mV_0)/ℏ and n_max = floor(λ - 1/2)
+ *   E_n = -V_0 [(s - n)/λ]²,  n = 0, 1, 2, ... < s
+ *   where λ = a√(2mV_0)/ℏ and s(s + 1) = λ²
  *
  * WAVEFUNCTIONS:
- *   ψ_n(x) = N_n · sech^(λ-n-1/2)(x/a) · P_n^(α,α)(tanh(x/a))
- *   where α = λ - n - 1/2 and P_n^(α,α) are Jacobi polynomials
+ *   ψ_n(x) = N_n · sech^α(x/a) · P_n^(α,α)(tanh(x/a))
+ *   where α = s - n and P_n^(α,α) are Jacobi polynomials
  */
 
-import { defined } from "../../utils/defined.ts";
 import { NoBoundStatesError } from "../NoBoundStatesError.ts";
 import type { BoundStateResult, GridConfig, PotentialFunction } from "../PotentialFunction.js";
 import QuantumConstants from "../QuantumConstants.ts";
-import { AnalyticalSolution } from "./AnalyticalSolution.ts";
-import { factorial, jacobiPolynomial } from "./math-utilities.ts";
+import { AnalyticalSolution, type Eigenstate } from "./AnalyticalSolution.ts";
+import { createJacobiWavefunction } from "./jacobi-states.ts";
 
 /**
  * The Pöschl-Teller index s, defined by s(s + 1) = λ² with λ = a√(2mV₀)/ℏ. Energies are
@@ -56,17 +55,33 @@ function poschlTellerS(lambda: number): number {
 export class PoschlTellerPotentialSolution extends AnalyticalSolution {
   private readonly potentialDepth: number;
   private readonly wellWidth: number;
-  private readonly mass: number;
 
   constructor(potentialDepth: number, wellWidth: number, mass: number) {
-    super();
+    super(mass);
     this.potentialDepth = potentialDepth;
     this.wellWidth = wellWidth;
-    this.mass = mass;
   }
 
-  solve(numStates: number, gridConfig: GridConfig): BoundStateResult {
-    return solvePoschlTellerPotential(this.potentialDepth, this.wellWidth, this.mass, numStates, gridConfig);
+  protected override createEigenstates(numStates: number): Eigenstate[] {
+    const V0 = this.potentialDepth;
+    const a = this.wellWidth;
+    const lambda = (a * Math.sqrt(2 * this.mass * V0)) / QuantumConstants.HBAR;
+    const s = poschlTellerS(lambda);
+
+    // Bound states are n = 0, 1, … with n < s (n = s would sit exactly at E = 0, which is not bound;
+    // the tolerance keeps round-off in s from admitting that state when s is an integer)
+    const count = Math.min(numStates, Math.ceil(s - 1e-9));
+    if (count <= 0) {
+      throw new NoBoundStatesError("Pöschl-Teller potential too shallow to support bound states");
+    }
+
+    return Array.from({ length: count }, (_, n) => {
+      const alpha = s - n;
+      return {
+        energy: (-V0 * alpha * alpha) / (lambda * lambda),
+        wavefunction: createJacobiWavefunction(n, alpha, alpha, a),
+      };
+    });
   }
 
   createPotential(): PotentialFunction {
@@ -74,53 +89,13 @@ export class PoschlTellerPotentialSolution extends AnalyticalSolution {
   }
 
   calculateTurningPoints(energy: number): Array<{ left: number; right: number }> {
-    const points = calculatePoschlTellerTurningPoints(this.potentialDepth, this.wellWidth, energy);
-    return [points]; // Return as array with single element for simple single-well potential
-  }
-
-  calculateWavefunctionFirstDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculatePoschlTellerWavefunctionFirstDerivative(
-      this.potentialDepth,
-      this.wellWidth,
-      this.mass,
-      stateIndex,
-      xGrid,
-    );
-  }
-
-  calculateWavefunctionSecondDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculatePoschlTellerWavefunctionSecondDerivative(
-      this.potentialDepth,
-      this.wellWidth,
-      this.mass,
-      stateIndex,
-      xGrid,
-    );
-  }
-
-  calculateWavefunctionMinMax(
-    stateIndex: number,
-    xMin: number,
-    xMax: number,
-    numPoints?: number,
-  ): { min: number; max: number; extremaPositions: number[] } {
-    return calculatePoschlTellerWavefunctionMinMax(
-      this.potentialDepth,
-      this.wellWidth,
-      this.mass,
-      stateIndex,
-      xMin,
-      xMax,
-      numPoints,
-    );
+    return [calculatePoschlTellerTurningPoints(this.potentialDepth, this.wellWidth, energy)];
   }
 }
 
 /**
  * Analytical solution for the Pöschl-Teller potential.
  * V(x) = -V_0 / cosh²(x/a)
- *
- * This potential is useful for modeling quantum wells and has exact solutions.
  *
  * @param potentialDepth - Potential depth V_0 in Joules (positive value)
  * @param wellWidth - Width parameter a in meters
@@ -136,78 +111,7 @@ export function solvePoschlTellerPotential(
   numStates: number,
   gridConfig: GridConfig,
 ): BoundStateResult {
-  const { HBAR } = QuantumConstants;
-  const V0 = potentialDepth;
-  const a = wellWidth;
-
-  // Calculate λ = a * sqrt(2*m*V_0) / ℏ
-  // (Note: with x/a substitution, a_old = 1/a_new, so λ_new = λ_old)
-  const lambda = (a * Math.sqrt(2 * mass * V0)) / HBAR;
-
-  // Bound states are n = 0, 1, … with n < s (n = s would sit exactly at E = 0, which is not bound;
-  // the tolerance keeps round-off in s from admitting that state when s is an integer)
-  const nMax = Math.ceil(poschlTellerS(lambda) - 1e-9) - 1;
-  const actualNumStates = Math.min(numStates, nMax + 1);
-
-  if (actualNumStates <= 0) {
-    throw new NoBoundStatesError("Pöschl-Teller potential too shallow to support bound states");
-  }
-
-  // Calculate energies: E_n = -V_0 * [(s - n)/λ]² = -(ℏ²/2ma²)(s - n)²
-  // Ground state (n=0) has lowest energy, excited states have higher energy
-  const energies: number[] = [];
-  for (let n = 0; n < actualNumStates; n++) {
-    const term = poschlTellerS(lambda) - n;
-    const energy = (-V0 * (term * term)) / (lambda * lambda);
-    energies.push(energy);
-  }
-
-  // Generate grid
-  const numPoints = gridConfig.numPoints;
-  const xGrid: number[] = [];
-  const dx = (gridConfig.xMax - gridConfig.xMin) / (numPoints - 1);
-  for (let i = 0; i < numPoints; i++) {
-    xGrid.push(gridConfig.xMin + i * dx);
-  }
-
-  // Calculate wavefunctions
-  // ψ_n(x) = N_n * sech^(λ-n-1/2)(x/a) * P_n^(λ-n-1/2, λ-n-1/2)(tanh(x/a))
-  // where P is the Jacobi polynomial
-  const wavefunctions: number[][] = [];
-
-  for (let n = 0; n < actualNumStates; n++) {
-    const psiRaw: number[] = [];
-    const alpha = poschlTellerS(lambda) - n;
-
-    // First, calculate unnormalized wavefunction
-    for (const x of xGrid) {
-      const tanhVal = Math.tanh(x / a);
-      const sechVal = 1.0 / Math.cosh(x / a);
-
-      // Use Legendre polynomials for Jacobi with α=β
-      const jacobiPoly = jacobiPolynomial(n, alpha, alpha, tanhVal);
-      const value = sechVal ** alpha * jacobiPoly;
-
-      psiRaw.push(value);
-    }
-
-    // Normalize wavefunction numerically to ensure ∫|ψ|² dx = 1
-    let normSq = 0;
-    for (const psi of psiRaw) {
-      normSq += psi * psi * dx;
-    }
-    const norm = 1 / Math.sqrt(normSq);
-    const wavefunction = psiRaw.map((psi) => norm * psi);
-
-    wavefunctions.push(wavefunction);
-  }
-
-  return {
-    energies,
-    wavefunctions,
-    xGrid,
-    method: "analytical",
-  };
+  return new PoschlTellerPotentialSolution(potentialDepth, wellWidth, mass).solve(numStates, gridConfig);
 }
 
 /**
@@ -258,266 +162,4 @@ function calculatePoschlTellerTurningPoints(
     left: -turning,
     right: turning,
   };
-}
-
-/**
- * Calculate the first derivative of the wavefunction for a Pöschl-Teller potential.
- * Uses analytical derivative formula based on product rule and chain rule.
- *
- * For ψ_n(x) = N_n · sech^α(x/a) · P_n^(α,α)(tanh(x/a)), where α = λ - n - 1/2
- *
- * The derivative is:
- * ψ'(x) = N_n · sech^α(x/a) · {-α/a · tanh(x/a) · P_n^(α,α)(t)
- *                               + 1/a · sech^2(x/a) · [(n + 2α + 1)/2] · P_{n-1}^(α+1,α+1)(t)}
- * where t = tanh(x/a)
- *
- * @param potentialDepth - Potential depth V_0 in Joules (positive value)
- * @param wellWidth - Width parameter a in meters
- * @param mass - Particle mass in kg
- * @param stateIndex - Index of the eigenstate (0 for ground state, etc.)
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of first derivative values
- */
-/**
- * Compute numerical normalization constant for Pöschl-Teller wavefunction.
- * Ensures the wavefunction satisfies ∫|ψ|² dx = 1.
- */
-function computePoschlTellerNormalization(
-  a: number,
-  lambda: number,
-  n: number,
-  xMin: number,
-  xMax: number,
-  numSamples: number = 1000,
-): number {
-  const alpha = poschlTellerS(lambda) - n;
-
-  // If xMin and xMax are too close (e.g., single point evaluation),
-  // use a default integration range that covers the wavefunction
-  let integrationMin = xMin;
-  let integrationMax = xMax;
-  if (Math.abs(xMax - xMin) < 1e-10) {
-    // Use ±5a as a reasonable range that captures most of the wavefunction
-    integrationMin = -5 * a;
-    integrationMax = 5 * a;
-  }
-
-  const dx = (integrationMax - integrationMin) / (numSamples - 1);
-
-  let normSq = 0;
-  for (let i = 0; i < numSamples; i++) {
-    const x = integrationMin + i * dx;
-    const tanhVal = Math.tanh(x / a);
-    const sechVal = 1.0 / Math.cosh(x / a);
-    const jacobiPoly = jacobiPolynomial(n, alpha, alpha, tanhVal);
-    const psiUnnorm = sechVal ** alpha * jacobiPoly;
-    normSq += psiUnnorm * psiUnnorm * dx;
-  }
-
-  return 1 / Math.sqrt(normSq);
-}
-
-function calculatePoschlTellerWavefunctionFirstDerivative(
-  potentialDepth: number,
-  wellWidth: number,
-  mass: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const { HBAR } = QuantumConstants;
-  const V0 = potentialDepth;
-  const a = wellWidth;
-  const n = stateIndex;
-
-  const lambda = (a * Math.sqrt(2 * mass * V0)) / HBAR;
-  const alpha = poschlTellerS(lambda) - n;
-
-  // Use numerical normalization to match the wavefunction normalization
-  const xMin = defined(xGrid[0]);
-  const xMax = defined(xGrid[xGrid.length - 1]);
-  const normalization = computePoschlTellerNormalization(a, lambda, n, xMin, xMax);
-
-  const firstDerivative: number[] = [];
-
-  for (const x of xGrid) {
-    const t = Math.tanh(x / a);
-    const sech = 1.0 / Math.cosh(x / a);
-    const sechAlpha = sech ** alpha;
-
-    // Calculate P_n^(α,α)(t)
-    const Pn = jacobiPolynomial(n, alpha, alpha, t);
-
-    // First term: -α/a · tanh(x/a) · P_n^(α,α)(t)
-    const term1 = -(alpha / a) * t * Pn;
-
-    // Second term: 1/a · sech^2(x/a) · [(n + 2α + 1)/2] · P_{n-1}^(α+1,α+1)(t)
-    // For ground state (n=0), there is no P_{-1}, so this term is zero
-    let term2 = 0;
-    if (n > 0) {
-      const PnMinus1 = jacobiPolynomial(n - 1, alpha + 1, alpha + 1, t);
-      const derivCoeff = (n + 2 * alpha + 1) / 2;
-      term2 = (1 / a) * sech * sech * derivCoeff * PnMinus1;
-    }
-
-    // Combine terms: ψ'(x) = N_n · sech^α(x/a) · (term1 + term2)
-    const firstDeriv = normalization * sechAlpha * (term1 + term2);
-    firstDerivative.push(firstDeriv);
-  }
-
-  return firstDerivative;
-}
-
-/**
- * Calculate the second derivative of the wavefunction for a Pöschl-Teller potential.
- * Uses the Schrödinger equation to compute the exact second derivative:
- *
- * From the time-independent Schrödinger equation:
- *   -ℏ²/(2m) · ψ''(x) + V(x) · ψ(x) = E_n · ψ(x)
- *
- * Rearranging:
- *   ψ''(x) = 2m/ℏ² · [V(x) - E_n] · ψ(x)
- *
- * This gives the exact second derivative without numerical differentiation errors.
- *
- * @param potentialDepth - Potential depth V_0 in Joules (positive value)
- * @param wellWidth - Width parameter a in meters
- * @param mass - Particle mass in kg
- * @param stateIndex - Index of the eigenstate (0 for ground state, etc.)
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of second derivative values
- */
-function calculatePoschlTellerWavefunctionSecondDerivative(
-  potentialDepth: number,
-  wellWidth: number,
-  mass: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const { HBAR } = QuantumConstants;
-  const V0 = potentialDepth;
-  const a = wellWidth;
-  const n = stateIndex;
-
-  const lambda = (a * Math.sqrt(2 * mass * V0)) / HBAR;
-  const alpha = poschlTellerS(lambda) - n;
-
-  // Use numerical normalization to match the wavefunction normalization
-  const xMin = defined(xGrid[0]);
-  const xMax = defined(xGrid[xGrid.length - 1]);
-  const normalization = computePoschlTellerNormalization(a, lambda, n, xMin, xMax);
-
-  // Calculate energy for this state: E_n = -V_0 * [(λ - n - 1/2)/λ]²
-  const term = poschlTellerS(lambda) - n;
-  const energy = (-V0 * (term * term)) / (lambda * lambda);
-
-  const secondDerivative: number[] = [];
-
-  for (const x of xGrid) {
-    // Calculate wavefunction value at x
-    const t = Math.tanh(x / a);
-    const sech = 1.0 / Math.cosh(x / a);
-    const sechAlpha = sech ** alpha;
-    const Pn = jacobiPolynomial(n, alpha, alpha, t);
-    const psi = normalization * sechAlpha * Pn;
-
-    // Calculate potential at x: V(x) = -V_0 / cosh²(x/a)
-    const V = -V0 * sech * sech;
-
-    // Use Schrödinger equation: ψ''(x) = 2m/ℏ² · [V(x) - E_n] · ψ(x)
-    const secondDeriv = ((2 * mass) / (HBAR * HBAR)) * (V - energy) * psi;
-    secondDerivative.push(secondDeriv);
-  }
-
-  return secondDerivative;
-}
-
-/**
- * Calculate the minimum and maximum values of the wavefunction for a Pöschl-Teller potential.
- *
- * For ψ_n(x) = N_n · sech^(λ-n-1/2)(x/a) · P_n^(α,α)(tanh(x/a)), the function is sampled
- * at multiple points in the range [xMin, xMax] to find the extrema and their positions.
- *
- * @param potentialDepth - Potential depth V_0 in Joules (positive value)
- * @param wellWidth - Width parameter a in meters
- * @param mass - Particle mass in kg
- * @param stateIndex - Index of the eigenstate (0 for ground state, 1 for first excited, etc.)
- * @param xMin - Left boundary of the region in meters
- * @param xMax - Right boundary of the region in meters
- * @param numPoints - Number of points to sample (default: 1000)
- * @returns Object containing min/max values and x-positions of all extrema
- */
-function calculatePoschlTellerWavefunctionMinMax(
-  potentialDepth: number,
-  wellWidth: number,
-  mass: number,
-  stateIndex: number,
-  xMin: number,
-  xMax: number,
-  numPoints: number = 1000,
-): { min: number; max: number; extremaPositions: number[] } {
-  const { HBAR } = QuantumConstants;
-  const V0 = potentialDepth;
-  const a = wellWidth;
-  const n = stateIndex;
-
-  const lambda = (a * Math.sqrt(2 * mass * V0)) / HBAR;
-  const alpha = poschlTellerS(lambda) - n;
-  const normalization = Math.sqrt(((1 / a) * (2 * alpha)) / factorial(n)) * Math.sqrt(factorial(n));
-
-  let min = Infinity;
-  let max = -Infinity;
-  const extremaPositions: number[] = [];
-
-  const dx = (xMax - xMin) / (numPoints - 1);
-  const h = 1e-12; // Small step for numerical derivative
-  let prevDerivativeSign: number | null = null;
-
-  for (let i = 0; i < numPoints; i++) {
-    const x = xMin + i * dx;
-
-    const tanhVal = Math.tanh(x / a);
-    const sechVal = 1.0 / Math.cosh(x / a);
-    const jacobiPoly = jacobiPolynomial(n, alpha, alpha, tanhVal);
-    const psi = normalization * sechVal ** alpha * jacobiPoly;
-
-    // Calculate derivative using central difference for extrema detection
-    let derivative = 0;
-    if (i > 0 && i < numPoints - 1) {
-      const xMinus = x - h;
-      const xPlus = x + h;
-
-      const tanhMinus = Math.tanh(xMinus / a);
-      const sechMinus = 1.0 / Math.cosh(xMinus / a);
-      const jacobiMinus = jacobiPolynomial(n, alpha, alpha, tanhMinus);
-      const psiMinus = normalization * sechMinus ** alpha * jacobiMinus;
-
-      const tanhPlus = Math.tanh(xPlus / a);
-      const sechPlus = 1.0 / Math.cosh(xPlus / a);
-      const jacobiPlus = jacobiPolynomial(n, alpha, alpha, tanhPlus);
-      const psiPlus = normalization * sechPlus ** alpha * jacobiPlus;
-
-      derivative = (psiPlus - psiMinus) / (2 * h);
-    }
-
-    if (psi < min) {
-      min = psi;
-    }
-    if (psi > max) {
-      max = psi;
-    }
-
-    // Detect extrema by sign change in derivative
-    const currentDerivativeSign = Math.sign(derivative);
-    if (
-      prevDerivativeSign !== null &&
-      currentDerivativeSign !== prevDerivativeSign &&
-      prevDerivativeSign !== 0 &&
-      Math.abs(derivative) > 1e-10 // Avoid numerical noise
-    ) {
-      extremaPositions.push(x);
-    }
-    prevDerivativeSign = currentDerivativeSign;
-  }
-
-  return { min, max, extremaPositions };
 }

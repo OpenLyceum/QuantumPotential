@@ -25,26 +25,8 @@
 
 import { NoBoundStatesError } from "../NoBoundStatesError.ts";
 import type { BoundStateResult, GridConfig, PotentialFunction } from "../PotentialFunction.js";
-import { AnalyticalSolution } from "./AnalyticalSolution.ts";
+import { AnalyticalSolution, type Eigenstate } from "./AnalyticalSolution.ts";
 import { RosenMorsePotentialSolution } from "./rosen-morse-potential.ts";
-
-/** The Rosen-Morse problem equivalent to an Eckart potential, and the energy shift between them. */
-function toRosenMorse(
-  potentialDepth: number,
-  barrierHeight: number,
-  wellWidth: number,
-  mass: number,
-): { rosenMorse: RosenMorsePotentialSolution; shift: number } {
-  return {
-    rosenMorse: new RosenMorsePotentialSolution(
-      potentialDepth / 4,
-      (barrierHeight - potentialDepth) / 2,
-      2 * wellWidth,
-      mass,
-    ),
-    shift: (potentialDepth - barrierHeight) / 2,
-  };
-}
 
 /**
  * Class-based implementation of the Eckart analytical solution.
@@ -53,59 +35,44 @@ export class EckartPotentialSolution extends AnalyticalSolution {
   private readonly potentialDepth: number;
   private readonly barrierHeight: number;
   private readonly wellWidth: number;
-  private readonly mass: number;
+
+  /** The Rosen-Morse problem equivalent to this potential, and the energy shift between them */
   private readonly rosenMorse: RosenMorsePotentialSolution;
   private readonly shift: number;
 
   constructor(potentialDepth: number, barrierHeight: number, wellWidth: number, mass: number) {
-    super();
+    super(mass);
     this.potentialDepth = potentialDepth;
     this.barrierHeight = barrierHeight;
     this.wellWidth = wellWidth;
-    this.mass = mass;
-    const { rosenMorse, shift } = toRosenMorse(potentialDepth, barrierHeight, wellWidth, mass);
-    this.rosenMorse = rosenMorse;
-    this.shift = shift;
+    this.rosenMorse = new RosenMorsePotentialSolution(
+      potentialDepth / 4,
+      (barrierHeight - potentialDepth) / 2,
+      2 * wellWidth,
+      mass,
+    );
+    this.shift = (potentialDepth - barrierHeight) / 2;
   }
 
-  solve(numStates: number, gridConfig: GridConfig): BoundStateResult {
-    return solveEckartPotential(
-      this.potentialDepth,
-      this.barrierHeight,
-      this.wellWidth,
-      this.mass,
-      numStates,
-      gridConfig,
-    );
+  protected override createEigenstates(numStates: number): Eigenstate[] {
+    try {
+      return this.rosenMorse
+        .createEigenstates(numStates)
+        .map(({ energy, wavefunction }) => ({ energy: energy + this.shift, wavefunction }));
+    } catch (error) {
+      if (error instanceof NoBoundStatesError) {
+        throw new NoBoundStatesError("Eckart potential has no bound states for these parameters");
+      }
+      throw error;
+    }
   }
 
   createPotential(): PotentialFunction {
     return createEckartPotential(this.potentialDepth, this.barrierHeight, this.wellWidth);
   }
 
-  override calculateClassicalProbability(energy: number, mass: number, xGrid: number[]): number[] {
-    return this.rosenMorse.calculateClassicalProbability(energy - this.shift, mass, xGrid);
-  }
-
   calculateTurningPoints(energy: number): Array<{ left: number; right: number }> {
     return this.rosenMorse.calculateTurningPoints(energy - this.shift);
-  }
-
-  calculateWavefunctionFirstDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return this.rosenMorse.calculateWavefunctionFirstDerivative(stateIndex, xGrid);
-  }
-
-  calculateWavefunctionSecondDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return this.rosenMorse.calculateWavefunctionSecondDerivative(stateIndex, xGrid);
-  }
-
-  calculateWavefunctionMinMax(
-    stateIndex: number,
-    xMin: number,
-    xMax: number,
-    numPoints?: number,
-  ): { min: number; max: number; extremaPositions: number[] } {
-    return this.rosenMorse.calculateWavefunctionMinMax(stateIndex, xMin, xMax, numPoints);
   }
 }
 
@@ -128,17 +95,7 @@ export function solveEckartPotential(
   numStates: number,
   gridConfig: GridConfig,
 ): BoundStateResult {
-  const { rosenMorse, shift } = toRosenMorse(potentialDepth, barrierHeight, wellWidth, mass);
-  let result: BoundStateResult;
-  try {
-    result = rosenMorse.solve(numStates, gridConfig);
-  } catch (error) {
-    if (error instanceof NoBoundStatesError) {
-      throw new NoBoundStatesError("Eckart potential has no bound states for these parameters");
-    }
-    throw error;
-  }
-  return { ...result, energies: result.energies.map((energy) => energy + shift) };
+  return new EckartPotentialSolution(potentialDepth, barrierHeight, wellWidth, mass).solve(numStates, gridConfig);
 }
 
 /**

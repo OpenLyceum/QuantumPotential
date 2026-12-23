@@ -25,28 +25,18 @@
  * see eckart-potential.ts.
  */
 
-import { defined } from "../../utils/defined.ts";
 import { NoBoundStatesError } from "../NoBoundStatesError.ts";
 import type { BoundStateResult, GridConfig, PotentialFunction } from "../PotentialFunction.js";
 import QuantumConstants from "../QuantumConstants.ts";
-import { AnalyticalSolution } from "./AnalyticalSolution.ts";
-import { jacobiPolynomial } from "./math-utilities.ts";
+import { AnalyticalSolution, type Eigenstate } from "./AnalyticalSolution.ts";
+import { createJacobiWavefunction } from "./jacobi-states.ts";
 
 /** Parameters of one Rosen-Morse problem, in the dimensionless form used by every formula here. */
 type RosenMorseSpectrum = {
-  a: number; // width (m)
   energyUnit: number; // ε₀ = ℏ²/(2ma²) (J)
   s: number; // s(s + 1) = V_0/ε₀
   v: number; // V_1/ε₀
   numBound: number; // number of bound states
-};
-
-/** Per-state quantities. */
-type RosenMorseState = {
-  energy: number; // J
-  alpha: number; // decay rate towards +∞ (in units of 1/a)
-  beta: number; // decay rate towards −∞ (in units of 1/a)
-  normalization: number; // N_n, so that ∫|ψ_n|² dx = 1 (1/√m)
 };
 
 function rosenMorseSpectrum(
@@ -65,50 +55,7 @@ function rosenMorseSpectrum(
   while (numBound < s && (s - numBound) ** 2 > Math.abs(v) / 2) {
     numBound++;
   }
-  return { a, energyUnit, s, v, numBound };
-}
-
-/** Unnormalized ψ_n at u = x/a. Written with 1 ∓ tanh u = 2/(1 + e^(±2u)) to stay accurate far out. */
-function rawWavefunction(n: number, alpha: number, beta: number, u: number): number {
-  const oneMinusY = 2 / (1 + Math.exp(2 * u));
-  const onePlusY = 2 / (1 + Math.exp(-2 * u));
-  return oneMinusY ** (alpha / 2) * onePlusY ** (beta / 2) * jacobiPolynomial(n, alpha, beta, Math.tanh(u));
-}
-
-/** |u| beyond which every bound state has decayed by at least e^-20. */
-function integrationHalfWidth(alpha: number, beta: number): number {
-  return 20 / Math.min(alpha, beta) + 5;
-}
-
-function rosenMorseState(spectrum: RosenMorseSpectrum, n: number): RosenMorseState {
-  const kappa = spectrum.s - n;
-  const tilt = spectrum.v / (2 * kappa);
-  const alpha = kappa + tilt;
-  const beta = kappa - tilt;
-  const energy = -spectrum.energyUnit * (kappa * kappa + tilt * tilt);
-
-  // Normalize on a grid wide and fine enough for this state, independent of any display grid
-  const halfWidth = integrationHalfWidth(alpha, beta);
-  const samples = 4000;
-  const du = (2 * halfWidth) / samples;
-  let sum = 0;
-  for (let i = 0; i <= samples; i++) {
-    const psi = rawWavefunction(n, alpha, beta, -halfWidth + i * du);
-    sum += (i === 0 || i === samples ? 0.5 : 1) * psi * psi;
-  }
-  const normalization = 1 / Math.sqrt(sum * du * spectrum.a);
-
-  return { energy, alpha, beta, normalization };
-}
-
-function wavefunctionAt(spectrum: RosenMorseSpectrum, state: RosenMorseState, n: number, x: number): number {
-  return state.normalization * rawWavefunction(n, state.alpha, state.beta, x / spectrum.a);
-}
-
-function requireBoundState(spectrum: RosenMorseSpectrum, n: number): void {
-  if (n < 0 || n >= spectrum.numBound) {
-    throw new NoBoundStatesError(`Rosen-Morse potential has no bound state n = ${n}`);
-  }
+  return { energyUnit, s, v, numBound };
 }
 
 /**
@@ -118,44 +65,30 @@ export class RosenMorsePotentialSolution extends AnalyticalSolution {
   private readonly potentialDepth: number;
   private readonly barrierHeight: number;
   private readonly wellWidth: number;
-  private readonly mass: number;
-  private readonly spectrum: RosenMorseSpectrum;
-  private readonly states = new Map<number, RosenMorseState>();
 
   constructor(potentialDepth: number, barrierHeight: number, wellWidth: number, mass: number) {
-    super();
+    super(mass);
     this.potentialDepth = potentialDepth;
     this.barrierHeight = barrierHeight;
     this.wellWidth = wellWidth;
-    this.mass = mass;
-    this.spectrum = rosenMorseSpectrum(potentialDepth, barrierHeight, wellWidth, mass);
   }
 
-  private state(n: number): RosenMorseState {
-    requireBoundState(this.spectrum, n);
-    let state = this.states.get(n);
-    if (!state) {
-      state = rosenMorseState(this.spectrum, n);
-      this.states.set(n, state);
+  public override createEigenstates(numStates: number): Eigenstate[] {
+    const spectrum = rosenMorseSpectrum(this.potentialDepth, this.barrierHeight, this.wellWidth, this.mass);
+    const count = Math.min(numStates, spectrum.numBound);
+    if (count <= 0) {
+      throw new NoBoundStatesError(
+        "Rosen-Morse potential: no bound states. Increase the well depth or decrease the barrier height.",
+      );
     }
-    return state;
-  }
-
-  /** ψ_n(x) (1/√m) at each x (m). */
-  public wavefunction(n: number, xGrid: number[]): number[] {
-    const state = this.state(n);
-    return xGrid.map((x) => wavefunctionAt(this.spectrum, state, n, x));
-  }
-
-  solve(numStates: number, gridConfig: GridConfig): BoundStateResult {
-    return solveRosenMorsePotential(
-      this.potentialDepth,
-      this.barrierHeight,
-      this.wellWidth,
-      this.mass,
-      numStates,
-      gridConfig,
-    );
+    return Array.from({ length: count }, (_, n) => {
+      const kappa = spectrum.s - n;
+      const tilt = spectrum.v / (2 * kappa);
+      return {
+        energy: -spectrum.energyUnit * (kappa * kappa + tilt * tilt),
+        wavefunction: createJacobiWavefunction(n, kappa + tilt, kappa - tilt, this.wellWidth),
+      };
+    });
   }
 
   createPotential(): PotentialFunction {
@@ -164,46 +97,6 @@ export class RosenMorsePotentialSolution extends AnalyticalSolution {
 
   calculateTurningPoints(energy: number): Array<{ left: number; right: number }> {
     return [calculateRosenMorsePotentialTurningPoints(this.potentialDepth, this.barrierHeight, this.wellWidth, energy)];
-  }
-
-  calculateWavefunctionFirstDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculateRosenMorsePotentialWavefunctionFirstDerivative(
-      this.potentialDepth,
-      this.barrierHeight,
-      this.wellWidth,
-      this.mass,
-      stateIndex,
-      xGrid,
-    );
-  }
-
-  calculateWavefunctionSecondDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculateRosenMorsePotentialWavefunctionSecondDerivative(
-      this.potentialDepth,
-      this.barrierHeight,
-      this.wellWidth,
-      this.mass,
-      stateIndex,
-      xGrid,
-    );
-  }
-
-  calculateWavefunctionMinMax(
-    stateIndex: number,
-    xMin: number,
-    xMax: number,
-    numPoints?: number,
-  ): { min: number; max: number; extremaPositions: number[] } {
-    return calculateRosenMorsePotentialWavefunctionMinMax(
-      this.potentialDepth,
-      this.barrierHeight,
-      this.wellWidth,
-      this.mass,
-      stateIndex,
-      xMin,
-      xMax,
-      numPoints,
-    );
   }
 }
 
@@ -226,29 +119,7 @@ export function solveRosenMorsePotential(
   numStates: number,
   gridConfig: GridConfig,
 ): BoundStateResult {
-  const spectrum = rosenMorseSpectrum(potentialDepth, barrierHeight, wellWidth, mass);
-  const actualNumStates = Math.min(numStates, spectrum.numBound);
-  if (actualNumStates <= 0) {
-    throw new NoBoundStatesError(
-      "Rosen-Morse potential: no bound states. Increase the well depth or decrease the barrier height.",
-    );
-  }
-
-  const xGrid: number[] = [];
-  const dx = (gridConfig.xMax - gridConfig.xMin) / (gridConfig.numPoints - 1);
-  for (let i = 0; i < gridConfig.numPoints; i++) {
-    xGrid.push(gridConfig.xMin + i * dx);
-  }
-
-  const energies: number[] = [];
-  const wavefunctions: number[][] = [];
-  for (let n = 0; n < actualNumStates; n++) {
-    const state = rosenMorseState(spectrum, n);
-    energies.push(state.energy);
-    wavefunctions.push(xGrid.map((x) => wavefunctionAt(spectrum, state, n, x)));
-  }
-
-  return { energies, wavefunctions, xGrid, method: "analytical" };
+  return new RosenMorsePotentialSolution(potentialDepth, barrierHeight, wellWidth, mass).solve(numStates, gridConfig);
 }
 
 /**
@@ -318,90 +189,4 @@ function calculateRosenMorsePotentialTurningPoints(
   };
 
   return { left: crossing(xMin, -range), right: crossing(xMin, range) };
-}
-
-/** Central-difference step for derivatives: small against a, large against round-off. */
-function derivativeStep(wellWidth: number): number {
-  return wellWidth * 1e-4;
-}
-
-/**
- * dψ_n/dx (1/m^(3/2)) at each x (m), by central differences of the exact ψ_n.
- */
-function calculateRosenMorsePotentialWavefunctionFirstDerivative(
-  potentialDepth: number,
-  barrierHeight: number,
-  wellWidth: number,
-  mass: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const spectrum = rosenMorseSpectrum(potentialDepth, barrierHeight, wellWidth, mass);
-  requireBoundState(spectrum, stateIndex);
-  const state = rosenMorseState(spectrum, stateIndex);
-  const h = derivativeStep(wellWidth);
-  return xGrid.map(
-    (x) =>
-      (wavefunctionAt(spectrum, state, stateIndex, x + h) - wavefunctionAt(spectrum, state, stateIndex, x - h)) /
-      (2 * h),
-  );
-}
-
-/**
- * d²ψ_n/dx² (1/m^(5/2)) at each x (m), by central differences of the exact ψ_n.
- */
-function calculateRosenMorsePotentialWavefunctionSecondDerivative(
-  potentialDepth: number,
-  barrierHeight: number,
-  wellWidth: number,
-  mass: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const spectrum = rosenMorseSpectrum(potentialDepth, barrierHeight, wellWidth, mass);
-  requireBoundState(spectrum, stateIndex);
-  const state = rosenMorseState(spectrum, stateIndex);
-  const h = derivativeStep(wellWidth);
-  return xGrid.map(
-    (x) =>
-      (wavefunctionAt(spectrum, state, stateIndex, x + h) -
-        2 * wavefunctionAt(spectrum, state, stateIndex, x) +
-        wavefunctionAt(spectrum, state, stateIndex, x - h)) /
-      (h * h),
-  );
-}
-
-/**
- * Minimum and maximum of ψ_n on [xMin, xMax], and the positions of its interior extrema.
- */
-function calculateRosenMorsePotentialWavefunctionMinMax(
-  potentialDepth: number,
-  barrierHeight: number,
-  wellWidth: number,
-  mass: number,
-  stateIndex: number,
-  xMin: number,
-  xMax: number,
-  numPoints: number = 1000,
-): { min: number; max: number; extremaPositions: number[] } {
-  const spectrum = rosenMorseSpectrum(potentialDepth, barrierHeight, wellWidth, mass);
-  requireBoundState(spectrum, stateIndex);
-  const state = rosenMorseState(spectrum, stateIndex);
-
-  const dx = (xMax - xMin) / (numPoints - 1);
-  const values: number[] = [];
-  for (let i = 0; i < numPoints; i++) {
-    values.push(wavefunctionAt(spectrum, state, stateIndex, xMin + i * dx));
-  }
-
-  const extremaPositions: number[] = [];
-  for (let i = 1; i < numPoints - 1; i++) {
-    const rising = defined(values[i]) - defined(values[i - 1]);
-    const falling = defined(values[i + 1]) - defined(values[i]);
-    if (rising * falling < 0) {
-      extremaPositions.push(xMin + i * dx);
-    }
-  }
-
-  return { min: Math.min(...values), max: Math.max(...values), extremaPositions };
 }

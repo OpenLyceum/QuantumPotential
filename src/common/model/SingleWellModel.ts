@@ -38,11 +38,8 @@ export abstract class SingleWellModel extends BaseModel {
   /** States requested for the asymmetric triangle, whose spectrum is dense. */
   private static readonly NUM_STATES_ASYMMETRIC_TRIANGLE = 80;
 
-  /** States requested for the triangular potential. */
-  private static readonly NUM_STATES_TRIANGULAR = 50;
-
-  /** States requested for the other potentials. */
-  private static readonly NUM_STATES_OTHER = 80;
+  /** States requested for the 1D Coulomb potential; those too wide for the grid are then left out. */
+  private static readonly NUM_STATES_COULOMB = 80;
 
   /** The harmonic oscillator and infinite well are cut off at this energy (eV); they have infinitely many states. */
   private static readonly MAX_ENERGY_EV = 15;
@@ -52,6 +49,15 @@ export abstract class SingleWellModel extends BaseModel {
    * and its high levels crowd against E = 0 and spread far past the chart anyway.
    */
   private static readonly MAX_NUM_STATES_COULOMB = 200;
+
+  /**
+   * Largest half-width (nm) of the solution grid. States reach far past the ±4 nm chart when they are weakly bound,
+   * and their probabilities and spreads need the whole wave function; the chart clips it. This is the limit for an
+   * electron. Tails shorten as 1/√m while the number of states grows as √m, so it shrinks with the mass to keep the
+   * solve time bounded, down to the smaller value.
+   */
+  private static readonly MAX_GRID_HALF_WIDTH_NM = 40;
+  private static readonly MIN_MAX_GRID_HALF_WIDTH_NM = 15;
 
   /** Safety cap on the number of states (a 50 mₑ particle in a deep, wide well binds several hundred). */
   private static readonly MAX_NUM_STATES = 800;
@@ -167,13 +173,19 @@ export abstract class SingleWellModel extends BaseModel {
       }
       case PotentialType.ASYMMETRIC_TRIANGLE:
         return scaled(SingleWellModel.NUM_STATES_ASYMMETRIC_TRIANGLE);
-      case PotentialType.TRIANGULAR:
-        return scaled(SingleWellModel.NUM_STATES_TRIANGULAR);
       case PotentialType.COULOMB_1D:
-        return Math.min(scaled(SingleWellModel.NUM_STATES_OTHER), SingleWellModel.MAX_NUM_STATES_COULOMB);
+        return Math.min(scaled(SingleWellModel.NUM_STATES_COULOMB), SingleWellModel.MAX_NUM_STATES_COULOMB);
       default:
-        return scaled(SingleWellModel.NUM_STATES_OTHER);
+        // The others bind finitely many states, and their solutions return no more than that
+        return SingleWellModel.MAX_NUM_STATES;
     }
+  }
+
+  private getMaxGridHalfWidthNm(): number {
+    return Math.max(
+      SingleWellModel.MIN_MAX_GRID_HALF_WIDTH_NM,
+      SingleWellModel.MAX_GRID_HALF_WIDTH_NM / Math.sqrt(Math.max(1, this.particleMassProperty.value)),
+    );
   }
 
   protected override calculateBoundStates(): void {
@@ -182,6 +194,7 @@ export abstract class SingleWellModel extends BaseModel {
       xMin: -BaseModel.CHART_HALF_RANGE_NM * QuantumConstants.NM_TO_M,
       xMax: BaseModel.CHART_HALF_RANGE_NM * QuantumConstants.NM_TO_M,
       numPoints: this.analyticalGridPoints,
+      maxHalfWidth: this.getMaxGridHalfWidthNm() * QuantumConstants.NM_TO_M,
     };
 
     try {
@@ -233,7 +246,7 @@ export abstract class SingleWellModel extends BaseModel {
   }
 
   /**
-   * The classical turning points (nm) of the given level, clamped to the chart, or null if there are none.
+   * The classical turning points (nm) of the given level, which can lie outside the chart, or null if there are none.
    * Uses the analytical solution's turning points, falling back to where the solved V(x) crosses E.
    */
   public getClassicalTurningPoints(energyLevel: number): { left: number; right: number } | null {
@@ -242,7 +255,6 @@ export abstract class SingleWellModel extends BaseModel {
       return null;
     }
     const energy = defined(states.energies[energyLevel]);
-    const clampToChart = (xNm: number) => clamp(xNm, -BaseModel.CHART_HALF_RANGE_NM, BaseModel.CHART_HALF_RANGE_NM);
 
     const analyticalSolution = this.solver.getAnalyticalSolution();
     if (analyticalSolution) {
@@ -251,8 +263,8 @@ export abstract class SingleWellModel extends BaseModel {
         const first = analyticalSolution.calculateTurningPoints(energy)[0];
         if (first) {
           return {
-            left: clampToChart(first.left * QuantumConstants.M_TO_NM),
-            right: clampToChart(first.right * QuantumConstants.M_TO_NM),
+            left: first.left * QuantumConstants.M_TO_NM,
+            right: first.right * QuantumConstants.M_TO_NM,
           };
         }
       } catch (error) {
@@ -279,7 +291,7 @@ export abstract class SingleWellModel extends BaseModel {
         }
       }
     }
-    return left !== null && right !== null ? { left: clampToChart(left), right: clampToChart(right) } : null;
+    return left !== null && right !== null ? { left, right } : null;
   }
 
   /** Probability (%) of finding the particle of the given level outside its turning points. */

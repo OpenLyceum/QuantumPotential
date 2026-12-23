@@ -19,4 +19,7 @@ export type TimeIndependentSolution = {
 
   /** Normalized wave functions (nm^(-1/2)), one per eigenvalue. */
   waveFunctionSolutions: number[][];
+
+  /** Whether the energy window holds more states than were asked for. */
+  isTruncated: boolean;
 };

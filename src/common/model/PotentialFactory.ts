@@ -41,7 +41,7 @@ export const PotentialFactory = {
       case PotentialType.ECKART:
         return new EckartPotentialSolution(params.potentialDepth, params.barrierHeight, params.wellWidth, mass);
       case PotentialType.ASYMMETRIC_TRIANGLE:
-        return new AsymmetricTrianglePotentialSolution(params.slope, params.wellWidth, mass);
+        return new AsymmetricTrianglePotentialSolution(params.slope, mass);
       case PotentialType.COULOMB_1D:
         return new Coulomb1DPotentialSolution(params.coulombStrength, mass);
       case PotentialType.TRIANGULAR:

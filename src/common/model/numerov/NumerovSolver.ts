@@ -4,7 +4,8 @@
  * eigenvalue refinement, wave-function stitching, and normalization.
  *
  * Architecture:
- * - NumerovIntegrator: Handles forward and backward integration
+ * - NumerovIntegrator: Handles forward and backward integration, and node counting
+ * - EigenvalueBrackets: Isolates each eigenvalue by bisecting on the node count
  * - EnergyRefiner: Refines energy eigenvalues using Illinois false-position
  * - WaveFunctionNormalizer: Normalizes wave functions
  *
@@ -51,6 +52,7 @@
 import type { StrictOmit } from "scenerystack/phet-core";
 import { optionize } from "scenerystack/phet-core";
 import { defined } from "../../utils/defined.ts";
+import { EigenvalueBrackets } from "./EigenvalueBrackets.ts";
 import { EnergyRefiner, type EnergyRefinerOptions } from "./EnergyRefiner.ts";
 import NumerovConstants from "./NumerovConstants.ts";
 import { NumerovIntegrator } from "./NumerovIntegrator.ts";
@@ -83,27 +85,29 @@ export class NumerovSolver {
   // than RELATIVE_NODE_TOLERANCE because it is used only to avoid division by numerical zero.
   private static readonly SCALE_REFERENCE_TOLERANCE = 1e-12;
 
-  // Maximum bisection iterations when bracketing an eigenvalue by node count. This is a backstop only:
-  // the loop normally exits on the bracket tolerance below, well before the cap. Even 60 halvings shrink
-  // a bracket by ~10^18, far below floating-point relative resolution.
-  private static readonly MAX_NODE_BISECTION_ITERATIONS = 200;
-
-  // Stop node-count bisection when the bracket is this small relative to the initial energy
-  // window and the upper endpoint has crossed only the requested state. The EnergyRefiner then
-  // uses the continuous log-derivative mismatch within that bracket.
-  //
-  // This must be well below the intra-band level spacing of the densest multi-well miniband the sim
-  // solves. Measured worst case (10 finite square wells, wide and deep, small wall gap) has adjacent
-  // levels ~5×10⁻⁴ eV apart on a ~15 eV window, i.e. a relative gap ~3×10⁻⁵. 1×10⁻⁷ keeps the bracket ≪ the gap; the extra
-  // halvings are cheap (MAX_NODE_BISECTION_ITERATIONS already allows 200).
-  private static readonly NODE_BRACKET_RELATIVE_TOLERANCE = 1e-7;
-
   // Number of inverse-iteration steps used to turn each shooting/mirror wave function into the true
   // discrete Numerov eigenvector (see inverseIteration). Because the refined energy already sits
   // within machine precision of an eigenvalue, one step amplifies the matching eigenvector by
-  // ~1/(E−λ) ≫ 1; a second step makes the result insensitive even to a badly scrambled
+  // ~1/(E−λ) ≫ 1; the others make the result insensitive even to a badly scrambled
   // near-degenerate seed (the densest minibands), at negligible cost (two O(N) tridiagonal solves).
-  private static readonly INVERSE_ITERATION_STEPS = 2;
+  private static readonly INVERSE_ITERATION_STEPS = 3;
+
+  // Amplitude, relative to the peak, of the pseudorandom vector mixed into each seed. When the sweeps grow by hundreds
+  // of decades (a wide tilted array, a heavy particle) the seed can have no trace of the state it should become, and
+  // inverse iteration cannot amplify what is not there. The mixture always has some, and the steps remove the rest.
+  private static readonly SEED_NOISE_AMPLITUDE = 1e-3;
+
+  // Levels closer than this (relative to the energy window) are nearly degenerate. Inverse iteration at one of them
+  // amplifies the others almost as much, and where tunnelling splits them by less than double precision resolves it
+  // returns the same vector for each, so each state is also kept orthogonal to its nearly degenerate predecessors.
+  private static readonly NEAR_DEGENERACY_RELATIVE_TOLERANCE = 1e-6;
+
+  // Steps used for such a state. Its seed can lie almost entirely in the span of its predecessors, and what is
+  // left after projecting them out needs a few more steps to become an eigenvector.
+  private static readonly DEGENERATE_INVERSE_ITERATION_STEPS = 5;
+
+  // Below this fraction of its norm, what is left of a vector after that projection is round-off
+  private static readonly MIN_INDEPENDENT_FRACTION = 1e-6;
 
   // Floor for tridiagonal pivots during inverse iteration. The shifted matrix (H − E·B) is singular
   // exactly at an eigenvalue, so a refined E landing on a pivot would divide by zero in the Thomas
@@ -137,6 +141,7 @@ export class NumerovSolver {
    * @param mass - Particle mass in electron masses
    * @param energyMin - Minimum energy to search (eV)
    * @param energyMax - Maximum energy to search (eV)
+   * @param maxStates - Solve for at most this many states, the lowest ones
    * @returns TimeIndependentSolution
    */
   public getTimeIndependentSolution(
@@ -146,16 +151,18 @@ export class NumerovSolver {
     mass: number,
     energyMin: number,
     energyMax: number,
+    maxStates = Number.POSITIVE_INFINITY,
   ): TimeIndependentSolution {
     const potentialEnergyValues = NumerovSolver.evaluatePotential(potentialEnergyFunction, xGrid);
 
-    const { eigenvalues, waveFunctionSolutions } = this.findEigenvaluesAndWaveFunctionSolutions(
+    const { eigenvalues, waveFunctionSolutions, isTruncated } = this.findEigenvaluesAndWaveFunctionSolutions(
       isPotentialSymmetric,
       potentialEnergyValues,
       xGrid,
       mass,
       energyMin,
       energyMax,
+      maxStates,
     );
 
     return {
@@ -163,6 +170,7 @@ export class NumerovSolver {
       potentialEnergyValues: potentialEnergyValues,
       eigenvalues: eigenvalues,
       waveFunctionSolutions: waveFunctionSolutions,
+      isTruncated: isTruncated,
     };
   }
 
@@ -176,6 +184,7 @@ export class NumerovSolver {
    * @param mass - Particle mass in electron masses
    * @param energyMin - Minimum energy to search (eV)
    * @param energyMax - Maximum energy to search (eV)
+   * @param maxStates - Solve for at most this many states, the lowest ones
    * @param options - Optional solver configuration
    * @returns TimeIndependentSolution
    */
@@ -186,6 +195,7 @@ export class NumerovSolver {
     mass: number,
     energyMin: number,
     energyMax: number,
+    maxStates?: number,
     options?: NumerovSolverOptions,
   ): TimeIndependentSolution {
     const solver = new NumerovSolver(options);
@@ -196,6 +206,7 @@ export class NumerovSolver {
       mass,
       energyMin,
       energyMax,
+      maxStates,
     );
   }
 
@@ -219,7 +230,8 @@ export class NumerovSolver {
    * @param mass - Particle mass in electron masses
    * @param energyMin - Minimum energy to search (eV)
    * @param energyMax - Maximum energy to search (eV)
-   * @returns eigenvalues and wave function solutions
+   * @param maxStates - Solve for at most this many states, the lowest ones
+   * @returns eigenvalues, wave function solutions, and whether the window holds more states than maxStates
    */
   private findEigenvaluesAndWaveFunctionSolutions(
     isPotentialSymmetric: boolean,
@@ -228,7 +240,8 @@ export class NumerovSolver {
     mass: number,
     energyMin: number,
     energyMax: number,
-  ): { eigenvalues: number[]; waveFunctionSolutions: number[][] } {
+    maxStates: number,
+  ): { eigenvalues: number[]; waveFunctionSolutions: number[][]; isTruncated: boolean } {
     const meetingIndex = NumerovSolver.getMeetingPointIndex(xGrid);
 
     // For symmetric potentials, mirror the left half over the right half so that the forward
@@ -238,27 +251,23 @@ export class NumerovSolver {
       ? NumerovSolver.symmetrize(potentialEnergyValues, meetingIndex)
       : potentialEnergyValues;
 
-    // States E_n with n in [lowestStateIndex, highestStateIndexExclusive) lie in the requested energy window.
-    const lowestStateIndex = NumerovSolver.countNodesAtEnergy(energyMin, solverV, xGrid, mass);
-    const highestStateIndexExclusive = NumerovSolver.countNodesAtEnergy(energyMax, solverV, xGrid, mass);
+    const brackets = new EigenvalueBrackets(
+      (energy) => NumerovIntegrator.countNodes(energy, solverV, xGrid, mass),
+      energyMin,
+      energyMax,
+    );
+    const endIndex = Math.min(brackets.endIndex, brackets.firstIndex + maxStates);
 
     const eigenvalues: number[] = [];
     const waveFunctionSolutions: number[][] = [];
 
-    for (let n = lowestStateIndex; n < highestStateIndexExclusive; n++) {
-      const bracket = NumerovSolver.bracketEigenvalueByNodeCount(
-        n,
-        solverV,
-        xGrid,
-        mass,
-        energyMin,
-        energyMax,
-        lowestStateIndex,
-        highestStateIndexExclusive,
-      );
-      if (bracket === null) {
-        continue;
-      }
+    // The solved states so close in energy to a new one that inverse iteration could return them again
+    const nearDegeneracy = NumerovSolver.NEAR_DEGENERACY_RELATIVE_TOLERANCE * (energyMax - energyMin);
+    const getNearlyDegenerateStates = (energy: number): number[][] =>
+      waveFunctionSolutions.filter((_, i) => Math.abs(defined(eigenvalues[i]) - energy) < nearDegeneracy);
+
+    for (let n = brackets.firstIndex; n < endIndex; n++) {
+      const bracket = brackets.getBracket(n);
 
       if (isPotentialSymmetric) {
         // Even-indexed states are spatially even; odd-indexed states are spatially odd.
@@ -271,10 +280,9 @@ export class NumerovSolver {
           parity,
         );
         const energy = this.energyRefiner.refine(bracket.lowerEnergy, bracket.upperEnergy, mismatchFunction);
-        eigenvalues.push(energy);
 
-        // Seed inverse iteration with the mirror construction (correct parity and gross shape), then
-        // project the refined vector back onto the parity subspace so the output is exactly symmetric.
+        // Seed inverse iteration with the mirror construction (correct parity and gross shape), which also
+        // projects each iterate back onto the parity subspace so the output is exactly symmetric.
         const seed = this.computeSymmetricWaveFunction(
           energy,
           solverV,
@@ -284,11 +292,16 @@ export class NumerovSolver {
           parity,
           getLastPsiL(),
         );
-        const refined = NumerovSolver.projectParity(
-          NumerovSolver.inverseIteration(energy, solverV, xGrid, mass, seed),
-          meetingIndex,
-          parity,
+        const refined = NumerovSolver.inverseIteration(
+          energy,
+          solverV,
+          xGrid,
+          mass,
+          seed,
+          getNearlyDegenerateStates(energy),
+          (psi) => NumerovSolver.projectParity(psi, meetingIndex, parity),
         );
+        eigenvalues.push(energy);
         waveFunctionSolutions.push(WaveFunctionNormalizer.normalize(refined, xGrid.dx));
       } else {
         // Stitch each state at its own main lobe rather than at the fixed center, so a state
@@ -309,7 +322,6 @@ export class NumerovSolver {
           matchIndex,
         );
         const energy = this.energyRefiner.refine(bracket.lowerEnergy, bracket.upperEnergy, mismatchFunction);
-        eigenvalues.push(energy);
 
         // Seed inverse iteration with the stitched solution; the refinement removes the join kink and
         // resolves scrambled near-degenerate combinations into the single true eigenvector.
@@ -322,96 +334,24 @@ export class NumerovSolver {
           getLastPsiLeft(),
           getLastPsiRight(),
         );
-        const psi = NumerovSolver.inverseIteration(energy, solverV, xGrid, mass, seed);
+        const psi = NumerovSolver.inverseIteration(
+          energy,
+          solverV,
+          xGrid,
+          mass,
+          seed,
+          getNearlyDegenerateStates(energy),
+        );
+        eigenvalues.push(energy);
         waveFunctionSolutions.push(WaveFunctionNormalizer.normalize(psi, xGrid.dx));
       }
     }
 
-    return { eigenvalues: eigenvalues, waveFunctionSolutions: waveFunctionSolutions };
-  }
-
-  /**
-   * Counts the number of interior nodes of ψ_L for trial energy E. By the Sturm-Liouville oscillation
-   * theorem this is also the number of eigenstates strictly below E, so it is the index that the next
-   * eigenstate above E will have.
-   *
-   * @param energy - energy (in eV) at which to count
-   * @param potentialEnergyValues - Discretized potential energy array on xGrid (eV)
-   * @param xGrid - equally spaced x-coordinates in nm
-   * @param mass - Particle mass in electron masses
-   * @returns number of interior nodes
-   */
-  private static countNodesAtEnergy(
-    energy: number,
-    potentialEnergyValues: number[],
-    xGrid: XGrid,
-    mass: number,
-  ): number {
-    const psiL = NumerovIntegrator.integrate(energy, potentialEnergyValues, xGrid, mass);
-    return NumerovSolver.countNodes(psiL);
-  }
-
-  /**
-   * Computes bracket E_{stateIndex} by bisecting on the integer node count of ψ_L.
-   *
-   * Invariants maintained throughout: countNodesAtEnergy(lowerEnergy) ≤ stateIndex and
-   * countNodesAtEnergy(upperEnergy) > stateIndex. The bracket therefore strictly contains E_n.
-   *
-   * @param stateIndex - Zero-based eigenstate index to bracket
-   * @param potentialEnergyValues - Discretized potential energy array on xGrid (eV)
-   * @param xGrid - equally spaced x-coordinates in nm
-   * @param mass - Particle mass in electron masses
-   * @param energyMin - Minimum energy to search (eV)
-   * @param energyMax - Maximum energy to search (eV)
-   * @param precomputedLowerNodeCount - optional pre-computed countNodesAtEnergy(energyMin); if
-   *   provided the boundary guard at the low end is skipped (caller guarantees it passes).
-   * @param precomputedUpperNodeCount - same for energyMax.
-   * @returns Energy bracket { lowerEnergy, upperEnergy }, or null if stateIndex is outside the [energyMin, energyMax] window
-   */
-  private static bracketEigenvalueByNodeCount(
-    stateIndex: number,
-    potentialEnergyValues: number[],
-    xGrid: XGrid,
-    mass: number,
-    energyMin: number,
-    energyMax: number,
-    precomputedLowerNodeCount?: number,
-    precomputedUpperNodeCount?: number,
-  ): { lowerEnergy: number; upperEnergy: number } | null {
-    let lowerEnergy = energyMin;
-    let upperEnergy = energyMax;
-
-    const lowerNodeCount =
-      precomputedLowerNodeCount ?? NumerovSolver.countNodesAtEnergy(lowerEnergy, potentialEnergyValues, xGrid, mass);
-    const upperNodeCount =
-      precomputedUpperNodeCount ?? NumerovSolver.countNodesAtEnergy(upperEnergy, potentialEnergyValues, xGrid, mass);
-
-    if (lowerNodeCount > stateIndex) {
-      return null;
-    }
-    if (upperNodeCount <= stateIndex) {
-      return null;
-    }
-
-    const bracketTolerance = NumerovSolver.NODE_BRACKET_RELATIVE_TOLERANCE * (upperEnergy - lowerEnergy);
-
-    for (let i = 0; i < NumerovSolver.MAX_NODE_BISECTION_ITERATIONS; i++) {
-      if (
-        upperEnergy - lowerEnergy <= bracketTolerance &&
-        NumerovSolver.countNodesAtEnergy(upperEnergy, potentialEnergyValues, xGrid, mass) === stateIndex + 1
-      ) {
-        break;
-      }
-
-      const midEnergy = 0.5 * (lowerEnergy + upperEnergy);
-      if (NumerovSolver.countNodesAtEnergy(midEnergy, potentialEnergyValues, xGrid, mass) > stateIndex) {
-        upperEnergy = midEnergy;
-      } else {
-        lowerEnergy = midEnergy;
-      }
-    }
-
-    return { lowerEnergy: lowerEnergy, upperEnergy: upperEnergy };
+    return {
+      eigenvalues: eigenvalues,
+      waveFunctionSolutions: waveFunctionSolutions,
+      isTruncated: endIndex < brackets.endIndex,
+    };
   }
 
   /**
@@ -655,37 +595,6 @@ export class NumerovSolver {
   }
 
   /**
-   * Counts zero crossings of psi in the interior (indices 1 ... N-2).
-   *
-   * Do not use a global amplitude threshold here. Trial solutions can grow by many orders of
-   * magnitude after crossing a forbidden barrier, especially for multiple separated wells. A
-   * global threshold would then hide real earlier nodes and collapse several states into the same
-   * high-energy bracket.
-   *
-   * @param psi - trial solution values on the grid
-   * @returns the number of zero crossings
-   */
-  private static countNodes(psi: number[]): number {
-    let nodes = 0;
-    let prevSign = 0;
-
-    for (let i = 1; i < psi.length - 1; i++) {
-      const value = defined(psi[i]);
-      if (value === 0 || !Number.isFinite(value)) {
-        continue;
-      }
-
-      const sign = Math.sign(value);
-      if (prevSign !== 0 && sign !== prevSign) {
-        nodes++;
-      }
-      prevSign = sign;
-    }
-
-    return nodes;
-  }
-
-  /**
    * Gets the spatial grid index m closest to the x-coordinate midpoint (xMin+xMax)/2.
    *
    * @param xGrid - equally spaced x-coordinates in nm
@@ -878,6 +787,9 @@ export class NumerovSolver {
    * @param mass - Particle mass in electron masses
    * @param seed - Shooting/mirror wave function providing the starting direction (need only overlap
    *               the target eigenvector; its scale is irrelevant)
+   * @param nearlyDegenerateStates - Normalized states of almost the same energy, found earlier, that the result must
+   *               be orthogonal to
+   * @param project - Projection onto the symmetry class of the state, applied to every iterate
    * @returns Refined wave function (unit peak, not yet area-normalized)
    */
   private static inverseIteration(
@@ -886,6 +798,8 @@ export class NumerovSolver {
     xGrid: XGrid,
     mass: number,
     seed: number[],
+    nearlyDegenerateStates: readonly number[][] = [],
+    project: (psi: number[]) => number[] = (psi) => psi,
   ): number[] {
     const N = potentialEnergyValues.length;
     const invC = (6 * NumerovConstants.HBAR * NumerovConstants.HBAR) / (mass * xGrid.dx * xGrid.dx);
@@ -902,12 +816,38 @@ export class NumerovSolver {
       upper[j] = defined(potentialEnergyValues[j + 1]) - invC - energy;
     }
 
-    let psi = seed.slice();
-    NumerovSolver.scaleToUnitPeak(psi);
+    const noise = NumerovSolver.createPseudorandomVector(N);
+
+    // Keeps an iterate in the space the state belongs to. When nothing but round-off is left there, because the
+    // iterate was one of the nearly degenerate states, a fixed pseudorandom vector takes its place: inverse
+    // iteration turns any starting vector into an eigenvector.
+    const constrain = (candidate: number[]): number[] => {
+      let constrained = project(candidate);
+      if (nearlyDegenerateStates.length > 0) {
+        const norm = Math.sqrt(NumerovSolver.dot(constrained, constrained));
+        NumerovSolver.orthogonalize(constrained, nearlyDegenerateStates);
+        const remaining = Math.sqrt(NumerovSolver.dot(constrained, constrained));
+        if (!(remaining > NumerovSolver.MIN_INDEPENDENT_FRACTION * norm)) {
+          constrained = project(noise.slice());
+          NumerovSolver.orthogonalize(constrained, nearlyDegenerateStates);
+        }
+      }
+      NumerovSolver.scaleToUnitPeak(constrained);
+      return constrained;
+    };
+
+    const seedPeak = NumerovSolver.getPeak(seed);
+    let psi = constrain(
+      seed.map((value, j) => value / seedPeak + NumerovSolver.SEED_NOISE_AMPLITUDE * defined(noise[j])),
+    );
+    const steps =
+      nearlyDegenerateStates.length > 0
+        ? NumerovSolver.DEGENERATE_INVERSE_ITERATION_STEPS
+        : NumerovSolver.INVERSE_ITERATION_STEPS;
 
     const cp = new Array<number>(N); // Thomas forward-sweep super-diagonal coefficients
 
-    for (let step = 0; step < NumerovSolver.INVERSE_ITERATION_STEPS; step++) {
+    for (let step = 0; step < steps; step++) {
       // Right-hand side d = B ψ over the interior (ψ_0 = ψ_{N−1} = 0).
       const d = new Array<number>(N);
       for (let j = 1; j < N - 1; j++) {
@@ -933,11 +873,43 @@ export class NumerovSolver {
       if (!NumerovSolver.allFinite(next)) {
         break;
       }
-      NumerovSolver.scaleToUnitPeak(next);
-      psi = next;
+      NumerovSolver.scaleToUnitPeak(next); // before squaring its elements in constrain
+      psi = constrain(next);
     }
 
     return psi;
+  }
+
+  private static dot(a: readonly number[], b: readonly number[]): number {
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) {
+      sum += (a[i] ?? 0) * (b[i] ?? 0);
+    }
+    return sum;
+  }
+
+  /**
+   * Removes from psi, in place, its components along the given mutually orthogonal states (Gram–Schmidt, applied
+   * twice because one pass leaves round-off comparable to a small remainder).
+   */
+  private static orthogonalize(psi: number[], states: readonly number[][]): void {
+    for (let pass = 0; pass < 2; pass++) {
+      for (const state of states) {
+        const overlap = NumerovSolver.dot(psi, state) / NumerovSolver.dot(state, state);
+        for (let j = 0; j < psi.length; j++) {
+          psi[j] = defined(psi[j]) - overlap * defined(state[j]);
+        }
+      }
+    }
+  }
+
+  /** A fixed vector with no particular symmetry or smoothness, so that it overlaps every eigenvector. */
+  private static createPseudorandomVector(length: number): number[] {
+    let state = 1;
+    return Array.from({ length: length }, (_, j) => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return j === 0 || j === length - 1 ? 0 : state / 1073741824 - 1;
+    });
   }
 
   /**
@@ -1009,7 +981,14 @@ export class NumerovSolver {
    * @returns the largest absolute value, or 1 when every value is zero
    */
   private static getPeak(psi: number[]): number {
-    return psi.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) || 1;
+    let peak = 0;
+    for (const value of psi) {
+      const size = Math.abs(value);
+      if (size > peak) {
+        peak = size;
+      }
+    }
+    return peak || 1;
   }
 
   /**

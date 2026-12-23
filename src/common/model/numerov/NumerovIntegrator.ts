@@ -51,6 +51,54 @@ export class NumerovIntegrator {
   }
 
   /**
+   * Counts the interior nodes of the forward sweep (the zero crossings of integrate()'s result, end points excluded)
+   * without storing it. The node count needs only the running amplitude, so unlike the stored sweep, whose early
+   * part underflows to zero once the amplitude has grown by more than ~300 decades, it stays exact however often a
+   * long sweep across many barriers is rescaled.
+   *
+   * There is no amplitude threshold: trial solutions can grow by many orders of magnitude after crossing a
+   * forbidden barrier, and a threshold relative to the peak would then hide real earlier nodes.
+   *
+   * @param E - Trial energy (eV)
+   * @param V - Potential energy array (eV) corresponding to xGrid points
+   * @param xGrid - grid of x-coordinates with uniform spacing (nm)
+   * @param mass - Particle mass in electron masses
+   */
+  public static countNodes(E: number, V: readonly number[], xGrid: XGrid, mass: number): number {
+    const { dx, numberOfPoints: N } = xGrid;
+    const factor = ((dx * dx) / 12) * ((2 * mass) / (HBAR * HBAR));
+
+    // ?? 0 only satisfies the type checker; this is the innermost loop of the solve, so there is no call in it
+    let previous = 0;
+    let current = getInitialPsi(calculateK2(E, V[1] ?? 0, mass), dx, 1);
+    let fPrevious = factor * (E - (V[0] ?? 0));
+    let fCurrent = factor * (E - (V[1] ?? 0));
+    let sign = Math.sign(current);
+    let nodes = 0;
+    for (let j = 1; j < N - 2; j++) {
+      const fNext = factor * (E - (V[j + 1] ?? 0));
+      let next = ((2 - 10 * fCurrent) * current - (1 + fPrevious) * previous) / (1 + fNext);
+      if (next !== 0) {
+        const nextSign = next > 0 ? 1 : -1;
+        if (nextSign !== sign) {
+          nodes++;
+          sign = nextSign;
+        }
+      }
+      if (next > RESCALE_TRIGGER || next < -RESCALE_TRIGGER) {
+        const scale = RESCALE_TARGET / Math.abs(next);
+        current *= scale;
+        next *= scale;
+      }
+      previous = current;
+      current = next;
+      fPrevious = fCurrent;
+      fCurrent = fNext;
+    }
+    return nodes;
+  }
+
+  /**
    * Integrates the Schrödinger equation using Numerov, sweeping **forward in x** (left to right):
    * grid indices j = 0, 1, ..., N-1 correspond to increasing x, and ψ is stepped from x_min
    * toward x_max.
@@ -196,7 +244,7 @@ function integrateForwardOnGrid(psi: number[], f: Float64Array): void {
   let current = defined(psi[1]);
 
   for (let j = 1; j < N - 1; j++) {
-    let next = numerovStepForward(current, previous, defined(f[j]), defined(f[j - 1]), defined(f[j + 1]));
+    let next = numerovStepForward(current, previous, f[j] ?? 0, f[j - 1] ?? 0, f[j + 1] ?? 0);
     psi[j + 1] = next;
 
     if (Math.abs(next) > RESCALE_TRIGGER) {
@@ -216,19 +264,21 @@ function integrateForwardOnGrid(psi: number[], f: Float64Array): void {
  */
 function integrateBackwardOnGrid(psi: number[], f: Float64Array): void {
   const N = psi.length;
+  let previous = defined(psi[N - 1]);
+  let current = defined(psi[N - 2]);
 
   for (let j = N - 2; j > 0; j--) {
-    psi[j - 1] = numerovStepBackward(
-      defined(psi[j]),
-      defined(psi[j + 1]),
-      defined(f[j - 1]),
-      defined(f[j]),
-      defined(f[j + 1]),
-    );
+    let next = numerovStepBackward(current, previous, f[j - 1] ?? 0, f[j] ?? 0, f[j + 1] ?? 0);
+    psi[j - 1] = next;
 
-    if (Math.abs(defined(psi[j - 1])) > RESCALE_TRIGGER) {
-      rescaleWaveFunction(psi, j - 1, N - 1, RESCALE_TARGET / Math.abs(defined(psi[j - 1])));
+    if (Math.abs(next) > RESCALE_TRIGGER) {
+      const scale = RESCALE_TARGET / Math.abs(next);
+      rescaleWaveFunction(psi, j - 1, N - 1, scale);
+      current *= scale;
+      next = defined(psi[j - 1]);
     }
+    previous = current;
+    current = next;
   }
 }
 
@@ -256,7 +306,7 @@ function calculateNumerovFactors(E: number, V: readonly number[], mass: number, 
   const factor = ((dx * dx) / 12) * ((2 * mass) / (HBAR * HBAR));
   const f = new Float64Array(V.length);
   for (let j = 0; j < V.length; j++) {
-    f[j] = factor * (E - defined(V[j]));
+    f[j] = factor * (E - (V[j] ?? 0));
   }
   return f;
 }

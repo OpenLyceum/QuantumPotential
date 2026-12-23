@@ -35,11 +35,10 @@
  * The derivation follows from requiring wavefunction and derivative continuity at x = ±L/2.
  */
 
-import { defined } from "../../utils/defined.ts";
 import Logger from "../../utils/Logger.ts";
 import type { BoundStateResult, GridConfig, PotentialFunction } from "../PotentialFunction.js";
 import QuantumConstants from "../QuantumConstants.ts";
-import { AnalyticalSolution } from "./AnalyticalSolution.ts";
+import { AnalyticalSolution, type Eigenstate } from "./AnalyticalSolution.ts";
 import { findRootHybrid } from "./root-finding-utils.ts";
 
 /**
@@ -129,325 +128,66 @@ function calculateFiniteWellTurningPoints(
 }
 
 /**
- * Calculate the first derivative of the wavefunction for a finite square well.
- *
- * Inside the well: ψ(x) = A cos(kx) or A sin(kx)
- * - Even parity: ψ'(x) = -Ak sin(kx)
- * - Odd parity: ψ'(x) = Ak cos(kx)
- *
- * Outside the well: ψ(x) = B exp(-κ|x|) or B sign(x) exp(-κ|x|)
- * - Even parity: ψ'(x) = -B κ sign(x) exp(-κ|x|)
- * - Odd parity: ψ'(x) = -B κ exp(-κ|x|)
- *
- * @param wellWidth - Width of the well (L) in meters
- * @param wellDepth - Depth of the well (V₀) in Joules (positive value)
- * @param mass - Particle mass in kg
- * @param energy - Energy of the eigenstate in Joules
- * @param parity - Parity of the state ("even" or "odd")
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of first derivative values
- */
-function calculateFiniteWellWavefunctionFirstDerivative(
-  wellWidth: number,
-  wellDepth: number,
-  mass: number,
-  energy: number,
-  parity: "even" | "odd",
-  xGrid: number[],
-): number[] {
-  const { HBAR } = QuantumConstants;
-  const halfWidth = wellWidth / 2;
-  const k = Math.sqrt(2 * mass * (energy + wellDepth)) / HBAR; // Inside well
-  const kappa = Math.sqrt(-2 * mass * energy) / HBAR; // Outside well (decay constant)
-
-  // Determine normalization constant (simplified version)
-  let normalization: number;
-  if (parity === "even") {
-    const cosVal = Math.cos(k * halfWidth);
-    // Inside: ∫_{-L/2}^{L/2} cos²(kx) dx = L/2 + sin(kL)/(2k)
-    // Outside: ∫_{-∞}^{-L/2} + ∫_{L/2}^∞ = cos²(kL/2) / κ
-    const integral = halfWidth + Math.sin(2 * k * halfWidth) / (2 * k) + (cosVal * cosVal) / kappa;
-    normalization = 1 / Math.sqrt(integral);
-  } else {
-    const sinVal = Math.sin(k * halfWidth);
-    // Inside: ∫_{-L/2}^{L/2} sin²(kx) dx = L/2 - sin(kL)/(2k)
-    // Outside: ∫_{-∞}^{-L/2} + ∫_{L/2}^∞ = sin²(kL/2) / κ
-    const integral = halfWidth - Math.sin(2 * k * halfWidth) / (2 * k) + (sinVal * sinVal) / kappa;
-    normalization = 1 / Math.sqrt(integral);
-  }
-
-  const firstDerivative: number[] = [];
-
-  for (const x of xGrid) {
-    if (Math.abs(x) <= halfWidth) {
-      // Inside the well
-      if (parity === "even") {
-        // ψ = A cos(kx), ψ' = -Ak sin(kx)
-        const firstDeriv = -normalization * k * Math.sin(k * x);
-        firstDerivative.push(firstDeriv);
-      } else {
-        // ψ = A sin(kx), ψ' = Ak cos(kx)
-        const firstDeriv = normalization * k * Math.cos(k * x);
-        firstDerivative.push(firstDeriv);
-      }
-    } else {
-      // Outside the well (exponentially decaying)
-      const absX = Math.abs(x);
-      const signX = x >= 0 ? 1 : -1;
-
-      if (parity === "even") {
-        // ψ = B exp(-κ|x|), ψ' = -B κ sign(x) exp(-κ|x|)
-        const cosVal = Math.cos(k * halfWidth);
-        const B = normalization * cosVal * Math.exp(kappa * halfWidth);
-        const expFactor = Math.exp(-kappa * absX);
-
-        const firstDeriv = -B * kappa * signX * expFactor;
-        firstDerivative.push(firstDeriv);
-      } else {
-        // ψ = B sign(x) exp(-κ|x|), ψ' = -B κ exp(-κ|x|)
-        const sinVal = Math.sin(k * halfWidth);
-        const B = normalization * sinVal * Math.exp(kappa * halfWidth);
-        const expFactor = Math.exp(-kappa * absX);
-
-        const firstDeriv = -B * kappa * expFactor;
-        firstDerivative.push(firstDeriv);
-      }
-    }
-  }
-
-  return firstDerivative;
-}
-
-/**
- * Calculate the second derivative of the wavefunction for a finite square well.
- *
- * Inside the well: ψ(x) = A cos(kx) or A sin(kx)
- * - Even parity: ψ''(x) = -Ak² cos(kx) = -k² ψ(x)
- * - Odd parity: ψ''(x) = -Ak² sin(kx) = -k² ψ(x)
- *
- * Outside the well: ψ(x) = B exp(-κ|x|) or B sign(x) exp(-κ|x|)
- * - Even parity: ψ''(x) = B κ² exp(-κ|x|) = κ² ψ(x)
- * - Odd parity: ψ''(x) = B κ² sign(x) exp(-κ|x|) = κ² ψ(x)
- *
- * @param wellWidth - Width of the well (L) in meters
- * @param wellDepth - Depth of the well (V₀) in Joules (positive value)
- * @param mass - Particle mass in kg
- * @param energy - Energy of the eigenstate in Joules
- * @param parity - Parity of the state ("even" or "odd")
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of second derivative values
- */
-function calculateFiniteWellWavefunctionSecondDerivative(
-  wellWidth: number,
-  wellDepth: number,
-  mass: number,
-  energy: number,
-  parity: "even" | "odd",
-  xGrid: number[],
-): number[] {
-  const { HBAR } = QuantumConstants;
-  const halfWidth = wellWidth / 2;
-  const k = Math.sqrt(2 * mass * (energy + wellDepth)) / HBAR; // Inside well
-  const kappa = Math.sqrt(-2 * mass * energy) / HBAR; // Outside well (decay constant)
-
-  // Determine normalization constant (simplified version)
-  let normalization: number;
-  if (parity === "even") {
-    const cosVal = Math.cos(k * halfWidth);
-    // Inside: ∫_{-L/2}^{L/2} cos²(kx) dx = L/2 + sin(kL)/(2k)
-    // Outside: ∫_{-∞}^{-L/2} + ∫_{L/2}^∞ = cos²(kL/2) / κ
-    const integral = halfWidth + Math.sin(2 * k * halfWidth) / (2 * k) + (cosVal * cosVal) / kappa;
-    normalization = 1 / Math.sqrt(integral);
-  } else {
-    const sinVal = Math.sin(k * halfWidth);
-    // Inside: ∫_{-L/2}^{L/2} sin²(kx) dx = L/2 - sin(kL)/(2k)
-    // Outside: ∫_{-∞}^{-L/2} + ∫_{L/2}^∞ = sin²(kL/2) / κ
-    const integral = halfWidth - Math.sin(2 * k * halfWidth) / (2 * k) + (sinVal * sinVal) / kappa;
-    normalization = 1 / Math.sqrt(integral);
-  }
-
-  const secondDerivative: number[] = [];
-
-  for (const x of xGrid) {
-    if (Math.abs(x) <= halfWidth) {
-      // Inside the well
-      if (parity === "even") {
-        // ψ = A cos(kx), ψ'' = -Ak² cos(kx)
-        const secondDeriv = -normalization * k * k * Math.cos(k * x);
-        secondDerivative.push(secondDeriv);
-      } else {
-        // ψ = A sin(kx), ψ'' = -Ak² sin(kx)
-        const secondDeriv = -normalization * k * k * Math.sin(k * x);
-        secondDerivative.push(secondDeriv);
-      }
-    } else {
-      // Outside the well (exponentially decaying)
-      const absX = Math.abs(x);
-      const signX = x >= 0 ? 1 : -1;
-
-      if (parity === "even") {
-        // ψ = B exp(-κ|x|), ψ'' = B κ² exp(-κ|x|)
-        const cosVal = Math.cos(k * halfWidth);
-        const B = normalization * cosVal * Math.exp(kappa * halfWidth);
-        const expFactor = Math.exp(-kappa * absX);
-
-        const secondDeriv = B * kappa * kappa * expFactor;
-        secondDerivative.push(secondDeriv);
-      } else {
-        // ψ = B sign(x) exp(-κ|x|), ψ'' = B κ² sign(x) exp(-κ|x|)
-        const sinVal = Math.sin(k * halfWidth);
-        const B = normalization * sinVal * Math.exp(kappa * halfWidth);
-        const expFactor = Math.exp(-kappa * absX);
-
-        const secondDeriv = B * kappa * kappa * signX * expFactor;
-        secondDerivative.push(secondDeriv);
-      }
-    }
-  }
-
-  return secondDerivative;
-}
-
-/**
- * Calculate the minimum and maximum values of the wavefunction for a finite square well.
- *
- * @param wellWidth - Width of the well (L) in meters
- * @param wellDepth - Depth of the well (V₀) in Joules (positive value)
- * @param mass - Particle mass in kg
- * @param energy - Energy of the eigenstate in Joules
- * @param parity - Parity of the state ("even" or "odd")
- * @param xMin - Left boundary of the region in meters
- * @param xMax - Right boundary of the region in meters
- * @param numPoints - Number of points to sample (default: 1000)
- * @returns Object containing min/max values and x-positions of all extrema
- */
-function calculateFiniteWellWavefunctionMinMax(
-  wellWidth: number,
-  wellDepth: number,
-  mass: number,
-  energy: number,
-  parity: "even" | "odd",
-  xMin: number,
-  xMax: number,
-  numPoints: number = 1000,
-): { min: number; max: number; extremaPositions: number[] } {
-  const { HBAR } = QuantumConstants;
-  const halfWidth = wellWidth / 2;
-  const k = Math.sqrt(2 * mass * (energy + wellDepth)) / HBAR;
-  const kappa = Math.sqrt(-2 * mass * energy) / HBAR;
-
-  // Determine normalization constant
-  let normalization: number;
-  if (parity === "even") {
-    const cosVal = Math.cos(k * halfWidth);
-    // Inside: ∫_{-L/2}^{L/2} cos²(kx) dx = L/2 + sin(kL)/(2k)
-    // Outside: ∫_{-∞}^{-L/2} + ∫_{L/2}^∞ = cos²(kL/2) / κ
-    const integral = halfWidth + Math.sin(2 * k * halfWidth) / (2 * k) + (cosVal * cosVal) / kappa;
-    normalization = 1 / Math.sqrt(integral);
-  } else {
-    const sinVal = Math.sin(k * halfWidth);
-    // Inside: ∫_{-L/2}^{L/2} sin²(kx) dx = L/2 - sin(kL)/(2k)
-    // Outside: ∫_{-∞}^{-L/2} + ∫_{L/2}^∞ = sin²(kL/2) / κ
-    const integral = halfWidth - Math.sin(2 * k * halfWidth) / (2 * k) + (sinVal * sinVal) / kappa;
-    normalization = 1 / Math.sqrt(integral);
-  }
-
-  let min = Infinity;
-  let max = -Infinity;
-  const extremaPositions: number[] = [];
-
-  const dx = (xMax - xMin) / (numPoints - 1);
-  const h = 1e-12; // Small step for numerical derivative
-  let prevDerivativeSign: number | null = null;
-
-  // Helper function to calculate psi at a given x
-  const calculatePsi = (x: number): number => {
-    if (Math.abs(x) <= halfWidth) {
-      // Inside the well
-      if (parity === "even") {
-        return normalization * Math.cos(k * x);
-      } else {
-        return normalization * Math.sin(k * x);
-      }
-    } else {
-      // Outside the well
-      const absX = Math.abs(x);
-      const signX = x >= 0 ? 1 : -1;
-
-      if (parity === "even") {
-        const cosVal = Math.cos(k * halfWidth);
-        const B = normalization * cosVal * Math.exp(kappa * halfWidth);
-        return B * Math.exp(-kappa * absX);
-      } else {
-        const sinVal = Math.sin(k * halfWidth);
-        const B = normalization * sinVal * Math.exp(kappa * halfWidth);
-        return B * signX * Math.exp(-kappa * absX);
-      }
-    }
-  };
-
-  for (let i = 0; i < numPoints; i++) {
-    const x = xMin + i * dx;
-    const psi = calculatePsi(x);
-
-    // Calculate derivative using central difference for extrema detection
-    let derivative = 0;
-    if (i > 0 && i < numPoints - 1) {
-      const psiMinus = calculatePsi(x - h);
-      const psiPlus = calculatePsi(x + h);
-      derivative = (psiPlus - psiMinus) / (2 * h);
-    }
-
-    if (psi < min) {
-      min = psi;
-    }
-    if (psi > max) {
-      max = psi;
-    }
-
-    // Detect extrema by sign change in derivative
-    const currentDerivativeSign = Math.sign(derivative);
-    if (
-      prevDerivativeSign !== null &&
-      currentDerivativeSign !== prevDerivativeSign &&
-      prevDerivativeSign !== 0 &&
-      Math.abs(derivative) > 1e-10 // Avoid numerical noise
-    ) {
-      extremaPositions.push(x);
-    }
-    prevDerivativeSign = currentDerivativeSign;
-  }
-
-  return { min, max, extremaPositions };
-}
-
-/**
  * Class-based implementation of finite square well analytical solution.
  * Extends the AnalyticalSolution abstract base class.
  */
 export class FiniteSquareWellSolution extends AnalyticalSolution {
-  private parities: ("even" | "odd")[] = [];
-
   private readonly wellWidth: number;
   private readonly wellDepth: number;
-  private readonly mass: number;
 
   constructor(wellWidth: number, wellDepth: number, mass: number) {
-    super();
+    super(mass);
     this.wellWidth = wellWidth;
     this.wellDepth = wellDepth;
-    this.mass = mass;
   }
 
-  solve(numStates: number, gridConfig: GridConfig): BoundStateResult {
-    const result = solveFiniteSquareWell(this.wellWidth, this.wellDepth, this.mass, numStates, gridConfig);
-    // Store parities for later use in class methods
-    // Alternate between even and odd based on state index
-    this.parities = [];
-    for (let i = 0; i < result.energies.length; i++) {
-      this.parities.push(i % 2 === 0 ? "even" : "odd");
+  /**
+   * Bound states from the transcendental equations, alternating between even (n = 0, 2, …) and odd parity:
+   * - Even parity: tan(ξ) = η/ξ
+   * - Odd parity: -cot(ξ) = η/ξ
+   * where ξ = (L/2)√(2m(E+V₀)/ℏ²) and η = √(ξ₀² − ξ²), ξ₀ = (L/2)√(2mV₀/ℏ²).
+   */
+  protected override createEigenstates(numStates: number): Eigenstate[] {
+    const { HBAR } = QuantumConstants;
+    const halfWidth = this.wellWidth / 2;
+    const xi0 = (halfWidth * Math.sqrt(2 * this.mass * this.wellDepth)) / HBAR;
+    const count = Math.min(numStates, Math.floor(xi0 / (Math.PI / 2)) + 1);
+
+    const states: Eigenstate[] = [];
+    for (let n = 0; n < count; n++) {
+      const isEven = n % 2 === 0;
+      const parityIndex = Math.floor(n / 2);
+      const xi = isEven ? findEvenParityState(xi0, parityIndex) : findOddParityState(xi0, parityIndex);
+      if (xi === null) {
+        Logger.warn(`Could not find ${isEven ? "even" : "odd"} parity state ${n} for xi0=${xi0}`);
+        continue;
+      }
+      const energy = (HBAR * HBAR * xi * xi) / (2 * this.mass * halfWidth * halfWidth) - this.wellDepth;
+      states.push({ energy, wavefunction: this.createWavefunction(energy, isEven) });
     }
-    return result;
+    return states;
+  }
+
+  /** N cos(kx) or N sin(kx) inside the well, joined to exponential tails e^(−κ|x|) outside. */
+  private createWavefunction(energy: number, isEven: boolean): (x: number) => number {
+    const { HBAR } = QuantumConstants;
+    const halfWidth = this.wellWidth / 2;
+    const k = Math.sqrt(2 * this.mass * (energy + this.wellDepth)) / HBAR; // Inside well
+    const kappa = Math.sqrt(-2 * this.mass * energy) / HBAR; // Outside well (decay constant)
+    const inside = isEven ? Math.cos : Math.sin;
+    const edge = inside(k * halfWidth);
+
+    // Inside: ∫ cos²(kx) dx = L/2 + sin(kL)/(2k) or ∫ sin²(kx) dx = L/2 − sin(kL)/(2k); tails: edge²/κ
+    const integral = halfWidth + ((isEven ? 1 : -1) * Math.sin(2 * k * halfWidth)) / (2 * k) + (edge * edge) / kappa;
+    const normalization = 1 / Math.sqrt(integral);
+
+    return (x) => {
+      if (Math.abs(x) <= halfWidth) {
+        return normalization * inside(k * x);
+      }
+      const tail = normalization * edge * Math.exp(kappa * (halfWidth - Math.abs(x)));
+      return isEven ? tail : Math.sign(x) * tail;
+    };
   }
 
   createPotential(): PotentialFunction {
@@ -459,134 +199,13 @@ export class FiniteSquareWellSolution extends AnalyticalSolution {
   }
 
   calculateTurningPoints(energy: number): Array<{ left: number; right: number }> {
-    const points = calculateFiniteWellTurningPoints(this.wellWidth, this.wellDepth, energy);
-    return [points]; // Return as array with single element for simple single-well potential
-  }
-
-  calculateWavefunctionFirstDerivative(stateIndex: number, xGrid: number[]): number[] {
-    // We need energy to calculate the first derivative
-    // For now, we'll need to solve to get energies or use a cached value
-    // This is a limitation - we'll use the parity from the stored array
-    const parity = this.parities[stateIndex] || (stateIndex % 2 === 0 ? "even" : "odd");
-
-    // We need the energy, so we'll need to solve if we haven't already
-    // For simplicity, compute it on the fly
-    const { HBAR } = QuantumConstants;
-    const xi0 = ((this.wellWidth / 2) * Math.sqrt(2 * this.mass * this.wellDepth)) / HBAR;
-
-    let xi: number | null;
-    if (parity === "even") {
-      xi = findEvenParityState(xi0, Math.floor(stateIndex / 2));
-    } else {
-      xi = findOddParityState(xi0, Math.floor(stateIndex / 2));
-    }
-
-    if (xi === null) {
-      // Return zeros if we can't find the energy
-      return new Array(xGrid.length).fill(0);
-    }
-
-    const energy =
-      (HBAR * HBAR * xi * xi) / (2 * this.mass * (this.wellWidth / 2) * (this.wellWidth / 2)) - this.wellDepth;
-
-    return calculateFiniteWellWavefunctionFirstDerivative(
-      this.wellWidth,
-      this.wellDepth,
-      this.mass,
-      energy,
-      parity,
-      xGrid,
-    );
-  }
-
-  calculateWavefunctionSecondDerivative(stateIndex: number, xGrid: number[]): number[] {
-    // We need energy to calculate the second derivative
-    // For now, we'll need to solve to get energies or use a cached value
-    // This is a limitation - we'll use the parity from the stored array
-    const parity = this.parities[stateIndex] || (stateIndex % 2 === 0 ? "even" : "odd");
-
-    // We need the energy, so we'll need to solve if we haven't already
-    // For simplicity, compute it on the fly
-    const { HBAR } = QuantumConstants;
-    const xi0 = ((this.wellWidth / 2) * Math.sqrt(2 * this.mass * this.wellDepth)) / HBAR;
-
-    let xi: number | null;
-    if (parity === "even") {
-      xi = findEvenParityState(xi0, Math.floor(stateIndex / 2));
-    } else {
-      xi = findOddParityState(xi0, Math.floor(stateIndex / 2));
-    }
-
-    if (xi === null) {
-      // Return zeros if we can't find the energy
-      return new Array(xGrid.length).fill(0);
-    }
-
-    const energy =
-      (HBAR * HBAR * xi * xi) / (2 * this.mass * (this.wellWidth / 2) * (this.wellWidth / 2)) - this.wellDepth;
-
-    return calculateFiniteWellWavefunctionSecondDerivative(
-      this.wellWidth,
-      this.wellDepth,
-      this.mass,
-      energy,
-      parity,
-      xGrid,
-    );
-  }
-
-  calculateWavefunctionMinMax(
-    stateIndex: number,
-    xMin: number,
-    xMax: number,
-    numPoints?: number,
-  ): { min: number; max: number; extremaPositions: number[] } {
-    const parity = this.parities[stateIndex] || (stateIndex % 2 === 0 ? "even" : "odd");
-
-    const { HBAR } = QuantumConstants;
-    const xi0 = ((this.wellWidth / 2) * Math.sqrt(2 * this.mass * this.wellDepth)) / HBAR;
-
-    let xi: number | null;
-    if (parity === "even") {
-      xi = findEvenParityState(xi0, Math.floor(stateIndex / 2));
-    } else {
-      xi = findOddParityState(xi0, Math.floor(stateIndex / 2));
-    }
-
-    if (xi === null) {
-      return { min: 0, max: 0, extremaPositions: [] };
-    }
-
-    const energy =
-      (HBAR * HBAR * xi * xi) / (2 * this.mass * (this.wellWidth / 2) * (this.wellWidth / 2)) - this.wellDepth;
-
-    return calculateFiniteWellWavefunctionMinMax(
-      this.wellWidth,
-      this.wellDepth,
-      this.mass,
-      energy,
-      parity,
-      xMin,
-      xMax,
-      numPoints,
-    );
+    return [calculateFiniteWellTurningPoints(this.wellWidth, this.wellDepth, energy)];
   }
 }
 
 /**
  * Analytical solution for a finite square well.
  * V(x) = -V₀ for |x| < L/2, V(x) = 0 for |x| > L/2
- *
- * The energy eigenvalues are found by solving transcendental equations:
- * - Even parity: tan(ξ) = η/ξ
- * - Odd parity: -cot(ξ) = η/ξ
- * where ξ = (L/2)√(2mE/ℏ²) and η = (L/2)√(2m(V₀-E)/ℏ²)
- *
- * This implementation uses multiple numerical methods with fallbacks:
- * 1. Bisection method (robust but slower)
- * 2. Newton-Raphson method (fast but requires good initial guess)
- * 3. Secant method (no derivatives needed)
- * 4. Lima's approximation (2020) for difficult cases
  *
  * @param wellWidth - Width of the well (L) in meters
  * @param wellDepth - Depth of the well (V₀) in Joules (positive value)
@@ -602,144 +221,7 @@ export function solveFiniteSquareWell(
   numStates: number,
   gridConfig: GridConfig,
 ): BoundStateResult {
-  const { HBAR } = QuantumConstants;
-  const L = wellWidth;
-  const V0 = wellDepth;
-  const halfL = L / 2;
-
-  // Dimensionless parameter: ξ₀ = (L/2)√(2mV₀/ℏ²)
-  const xi0 = (halfL * Math.sqrt(2 * mass * V0)) / HBAR;
-
-  // Maximum number of bound states (approximate)
-  const maxStates = Math.floor(xi0 / (Math.PI / 2)) + 1;
-  const actualNumStates = Math.min(numStates, maxStates);
-
-  if (actualNumStates <= 0) {
-    // Return empty result instead of throwing - well is too shallow
-    Logger.warn("Finite square well too shallow to support bound states");
-    return {
-      energies: [],
-      wavefunctions: [],
-      xGrid: [],
-      method: "analytical",
-    };
-  }
-
-  // Find energy eigenvalues by solving transcendental equations
-  const energies: number[] = [];
-  const parities: ("even" | "odd")[] = [];
-
-  // Search for bound states alternating between even and odd parity
-  let evenCount = 0;
-  let oddCount = 0;
-
-  for (let n = 0; n < actualNumStates; n++) {
-    let xi: number | null;
-    let parity: "even" | "odd";
-
-    // Alternate between even (n=0,2,4,...) and odd (n=1,3,5,...)
-    if (n % 2 === 0) {
-      // Even parity state: solve tan(ξ) = √((ξ₀/ξ)² - 1)
-      xi = findEvenParityState(xi0, evenCount);
-      parity = "even";
-      evenCount++;
-    } else {
-      // Odd parity state: solve -cot(ξ) = √((ξ₀/ξ)² - 1)
-      xi = findOddParityState(xi0, oddCount);
-      parity = "odd";
-      oddCount++;
-    }
-
-    // Skip if state could not be found (fallback returned null)
-    if (xi === null) {
-      Logger.warn(`Could not find ${parity} parity state ${n} for xi0=${xi0}`);
-      continue;
-    }
-
-    // Convert ξ to energy: E = (ℏξ/L/2)² / (2m) - V₀
-    const E = (HBAR * HBAR * xi * xi) / (2 * mass * halfL * halfL) - V0;
-    energies.push(E);
-    parities.push(parity);
-  }
-
-  // Generate grid
-  const numPoints = gridConfig.numPoints;
-  const xGrid: number[] = [];
-  const dx = (gridConfig.xMax - gridConfig.xMin) / (numPoints - 1);
-  for (let i = 0; i < numPoints; i++) {
-    xGrid.push(gridConfig.xMin + i * dx);
-  }
-
-  // Calculate wavefunctions
-  const wavefunctions: number[][] = [];
-
-  for (let n = 0; n < actualNumStates; n++) {
-    const wavefunction: number[] = [];
-    const E = defined(energies[n]);
-    const parity = parities[n];
-
-    // Wave numbers
-    const k = Math.sqrt(2 * mass * (E + V0)) / HBAR; // Inside the well
-    const kappa = Math.sqrt(-2 * mass * E) / HBAR; // Outside the well
-
-    // Determine normalization constant
-    // For even states: ψ(x) = A cos(kx) inside, B exp(-κ|x|) outside
-    // For odd states: ψ(x) = A sin(kx) inside, B sign(x) exp(-κ|x|) outside
-
-    let normalization: number;
-    if (parity === "even") {
-      // Match boundary conditions at x = L/2
-      const cosVal = Math.cos(k * halfL);
-
-      // Normalization integral (calculated with A = 1)
-      // Inside: ∫_{-L/2}^{L/2} cos²(kx) dx = L/2 + sin(kL)/(2k)
-      // Outside: ∫_{-∞}^{-L/2} + ∫_{L/2}^∞ = cos²(kL/2) / κ
-      const integral = halfL + Math.sin(2 * k * halfL) / (2 * k) + (cosVal * cosVal) / kappa;
-      normalization = 1 / Math.sqrt(integral);
-    } else {
-      // Match boundary conditions at x = L/2
-      const sinVal = Math.sin(k * halfL);
-
-      // Normalization integral (calculated with A = 1)
-      // Inside: ∫_{-L/2}^{L/2} sin²(kx) dx = L/2 - sin(kL)/(2k)
-      // Outside: ∫_{-∞}^{-L/2} + ∫_{L/2}^∞ = sin²(kL/2) / κ
-      const integral = halfL - Math.sin(2 * k * halfL) / (2 * k) + (sinVal * sinVal) / kappa;
-      normalization = 1 / Math.sqrt(integral);
-    }
-
-    // Evaluate wavefunction on grid
-    for (const x of xGrid) {
-      let value: number;
-
-      if (Math.abs(x) <= halfL) {
-        // Inside the well
-        if (parity === "even") {
-          value = normalization * Math.cos(k * x);
-        } else {
-          value = normalization * Math.sin(k * x);
-        }
-      } else if (parity === "even") {
-        // Outside the well (exponentially decaying)
-        const cosVal = Math.cos(k * halfL);
-        const B = normalization * cosVal * Math.exp(kappa * halfL);
-        value = B * Math.exp(-kappa * Math.abs(x));
-      } else {
-        const sinVal = Math.sin(k * halfL);
-        const B = normalization * sinVal * Math.exp(kappa * halfL);
-        value = B * Math.sign(x) * Math.exp(-kappa * Math.abs(x));
-      }
-
-      wavefunction.push(value);
-    }
-    wavefunctions.push(wavefunction);
-  }
-
-  return {
-    energies,
-    wavefunctions,
-    xGrid,
-    method: "analytical",
-  };
+  return new FiniteSquareWellSolution(wellWidth, wellDepth, mass).solve(numStates, gridConfig);
 }
 
 /**

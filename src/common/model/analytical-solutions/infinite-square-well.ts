@@ -25,7 +25,7 @@
 
 import type { BoundStateResult, GridConfig, PotentialFunction } from "../PotentialFunction.js";
 import QuantumConstants from "../QuantumConstants.ts";
-import { AnalyticalSolution } from "./AnalyticalSolution.ts";
+import { AnalyticalSolution, type Eigenstate } from "./AnalyticalSolution.ts";
 
 /**
  * Create the potential function for an infinite square well.
@@ -99,180 +99,33 @@ function calculateInfiniteWellTurningPoints(wellWidth: number, _energy: number):
 }
 
 /**
- * Calculate the first derivative of the wavefunction for an infinite square well.
- *
- * For ψ_n(x) = √(2/L) sin(nπ(x + L/2)/L):
- * - ψ'_n(x) = √(2/L) * (nπ/L) * cos(nπ(x + L/2)/L)
- *
- * @param wellWidth - Width of the well (L) in meters
- * @param stateIndex - Index of the eigenstate (0 for ground state, 1 for first excited, etc.)
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of first derivative values
- */
-function calculateInfiniteWellWavefunctionFirstDerivative(
-  wellWidth: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const n = stateIndex + 1; // Quantum number (1, 2, 3, ...)
-  const L = wellWidth;
-  const halfWidth = L / 2;
-  const normalization = Math.sqrt(2 / L);
-  const waveFactor = (n * Math.PI) / L;
-
-  const firstDerivative: number[] = [];
-
-  for (const x of xGrid) {
-    // Check if x is inside the well [-L/2, L/2]
-    if (x >= -halfWidth && x <= halfWidth) {
-      // Shift coordinate to [0, L] range for standard formula
-      const xShifted = x + halfWidth;
-
-      // ψ'_n(x) = normalization * waveFactor * cos(waveFactor * xShifted)
-      const firstDeriv = normalization * waveFactor * Math.cos(waveFactor * xShifted);
-      firstDerivative.push(firstDeriv);
-    } else {
-      // Outside the well, wavefunction and derivatives are zero
-      firstDerivative.push(0);
-    }
-  }
-
-  return firstDerivative;
-}
-
-/**
- * Calculate the second derivative of the wavefunction for an infinite square well.
- *
- * For ψ_n(x) = √(2/L) sin(nπ(x + L/2)/L):
- * - ψ''_n(x) = -√(2/L) * (nπ/L)² * sin(nπ(x + L/2)/L) = -(nπ/L)² * ψ_n(x)
- *
- * @param wellWidth - Width of the well (L) in meters
- * @param stateIndex - Index of the eigenstate (0 for ground state, 1 for first excited, etc.)
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of second derivative values
- */
-function calculateInfiniteWellWavefunctionSecondDerivative(
-  wellWidth: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const n = stateIndex + 1; // Quantum number (1, 2, 3, ...)
-  const L = wellWidth;
-  const halfWidth = L / 2;
-  const normalization = Math.sqrt(2 / L);
-  const waveFactor = (n * Math.PI) / L;
-
-  const secondDerivative: number[] = [];
-
-  for (const x of xGrid) {
-    // Check if x is inside the well [-L/2, L/2]
-    if (x >= -halfWidth && x <= halfWidth) {
-      // Shift coordinate to [0, L] range for standard formula
-      const xShifted = x + halfWidth;
-
-      // ψ''_n(x) = -normalization * waveFactor² * sin(waveFactor * xShifted)
-      const secondDeriv = -normalization * waveFactor * waveFactor * Math.sin(waveFactor * xShifted);
-      secondDerivative.push(secondDeriv);
-    } else {
-      // Outside the well, wavefunction and derivatives are zero
-      secondDerivative.push(0);
-    }
-  }
-
-  return secondDerivative;
-}
-
-/**
- * Calculate the minimum and maximum values of the wavefunction for an infinite square well.
- *
- * For ψ_n(x) = √(2/L) sin(nπ(x + L/2)/L), the function is sampled at multiple points
- * in the range [xMin, xMax] to find the extrema and their positions.
- *
- * @param wellWidth - Width of the well (L) in meters
- * @param stateIndex - Index of the eigenstate (0 for ground state, 1 for first excited, etc.)
- * @param xMin - Left boundary of the region in meters
- * @param xMax - Right boundary of the region in meters
- * @param numPoints - Number of points to sample (default: 1000)
- * @returns Object containing min/max values and x-positions of all extrema
- */
-function calculateInfiniteWellWavefunctionMinMax(
-  wellWidth: number,
-  stateIndex: number,
-  xMin: number,
-  xMax: number,
-  numPoints: number = 1000,
-): { min: number; max: number; extremaPositions: number[] } {
-  const n = stateIndex + 1; // Quantum number (1, 2, 3, ...)
-  const L = wellWidth;
-  const halfWidth = L / 2;
-  const normalization = Math.sqrt(2 / L);
-  const waveFactor = (n * Math.PI) / L;
-
-  let min = Infinity;
-  let max = -Infinity;
-  const extremaPositions: number[] = [];
-
-  const dx = (xMax - xMin) / (numPoints - 1);
-  let prevDerivativeSign: number | null = null;
-
-  for (let i = 0; i < numPoints; i++) {
-    const x = xMin + i * dx;
-
-    let psi: number;
-    let derivative: number;
-
-    // Check if x is inside the well [-L/2, L/2]
-    if (x >= -halfWidth && x <= halfWidth) {
-      // Shift coordinate to [0, L] range for standard formula
-      const xShifted = x + halfWidth;
-      psi = normalization * Math.sin(waveFactor * xShifted);
-      // ψ'_n(x) = normalization * waveFactor * cos(waveFactor * xShifted)
-      derivative = normalization * waveFactor * Math.cos(waveFactor * xShifted);
-    } else {
-      // Outside the well, wavefunction is zero
-      psi = 0;
-      derivative = 0;
-    }
-
-    if (psi < min) {
-      min = psi;
-    }
-    if (psi > max) {
-      max = psi;
-    }
-
-    // Detect extrema by sign change in derivative
-    const currentDerivativeSign = Math.sign(derivative);
-    if (
-      prevDerivativeSign !== null &&
-      currentDerivativeSign !== prevDerivativeSign &&
-      prevDerivativeSign !== 0 &&
-      Math.abs(derivative) > 1e-10 // Avoid numerical noise
-    ) {
-      extremaPositions.push(x);
-    }
-    prevDerivativeSign = currentDerivativeSign;
-  }
-
-  return { min, max, extremaPositions };
-}
-
-/**
  * Class-based implementation of infinite square well analytical solution.
  * Extends the AnalyticalSolution abstract base class.
  */
 export class InfiniteSquareWellSolution extends AnalyticalSolution {
   private readonly wellWidth: number;
-  private readonly mass: number;
 
   constructor(wellWidth: number, mass: number) {
-    super();
+    super(mass);
     this.wellWidth = wellWidth;
-    this.mass = mass;
   }
 
-  solve(numStates: number, gridConfig: GridConfig): BoundStateResult {
-    return solveInfiniteWell(this.wellWidth, this.mass, numStates, gridConfig);
+  protected override hasInfiniteSpectrum(): boolean {
+    return true;
+  }
+
+  /** E_n = n²π²ℏ²/(2mL²) and ψ_n(x) = √(2/L) sin(nπ(x + L/2)/L) for n = 1, 2, 3, … */
+  protected override createEigenstates(numStates: number): Eigenstate[] {
+    const L = this.wellWidth;
+    const halfWidth = L / 2;
+    const normalization = Math.sqrt(2 / L);
+    return Array.from({ length: numStates }, (_, index) => {
+      const k = ((index + 1) * Math.PI) / L;
+      return {
+        energy: (k * k * QuantumConstants.HBAR * QuantumConstants.HBAR) / (2 * this.mass),
+        wavefunction: (x) => (Math.abs(x) <= halfWidth ? normalization * Math.sin(k * (x + halfWidth)) : 0),
+      };
+    });
   }
 
   createPotential(): PotentialFunction {
@@ -284,32 +137,12 @@ export class InfiniteSquareWellSolution extends AnalyticalSolution {
   }
 
   calculateTurningPoints(energy: number): Array<{ left: number; right: number }> {
-    const points = calculateInfiniteWellTurningPoints(this.wellWidth, energy);
-    return [points]; // Return as array with single element for simple single-well potential
-  }
-
-  calculateWavefunctionFirstDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculateInfiniteWellWavefunctionFirstDerivative(this.wellWidth, stateIndex, xGrid);
-  }
-
-  calculateWavefunctionSecondDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculateInfiniteWellWavefunctionSecondDerivative(this.wellWidth, stateIndex, xGrid);
-  }
-
-  calculateWavefunctionMinMax(
-    stateIndex: number,
-    xMin: number,
-    xMax: number,
-    numPoints?: number,
-  ): { min: number; max: number; extremaPositions: number[] } {
-    return calculateInfiniteWellWavefunctionMinMax(this.wellWidth, stateIndex, xMin, xMax, numPoints);
+    return [calculateInfiniteWellTurningPoints(this.wellWidth, energy)];
   }
 }
 
 /**
- * Analytical solution for an infinite square well (particle in a box).
- * V(x) = 0 for -L/2 < x < L/2, V(x) = ∞ otherwise
- * The well is centered at x=0.
+ * Analytical solution for an infinite square well (particle in a box), centered at x = 0.
  *
  * @param wellWidth - Width of the well (L) in meters
  * @param mass - Particle mass in kg
@@ -323,50 +156,5 @@ export function solveInfiniteWell(
   numStates: number,
   gridConfig: GridConfig,
 ): BoundStateResult {
-  const { HBAR } = QuantumConstants;
-  const L = wellWidth;
-
-  // Calculate energies: E_n = (n^2 * π^2 * ℏ^2) / (2 * m * L^2) for n = 1, 2, 3, ...
-  const energies: number[] = [];
-  for (let n = 1; n <= numStates; n++) {
-    const energy = (n * n * Math.PI * Math.PI * HBAR * HBAR) / (2 * mass * L * L);
-    energies.push(energy);
-  }
-
-  // Generate grid
-  const numPoints = gridConfig.numPoints;
-  const xGrid: number[] = [];
-  const dx = (gridConfig.xMax - gridConfig.xMin) / (numPoints - 1);
-  for (let i = 0; i < numPoints; i++) {
-    xGrid.push(gridConfig.xMin + i * dx);
-  }
-
-  // Calculate wavefunctions for centered well: ψ_n(x) = sqrt(2/L) * sin(n * π * (x + L/2) / L)
-  // Well extends from -L/2 to +L/2
-  const wavefunctions: number[][] = [];
-  const halfWidth = L / 2;
-  for (let n = 1; n <= numStates; n++) {
-    const wavefunction: number[] = [];
-    const normalization = Math.sqrt(2 / L);
-
-    for (const x of xGrid) {
-      // Check if x is inside the well [-L/2, L/2]
-      if (x >= -halfWidth && x <= halfWidth) {
-        // Shift coordinate to [0, L] range for standard sine formula
-        const xShifted = x + halfWidth;
-        const value = normalization * Math.sin((n * Math.PI * xShifted) / L);
-        wavefunction.push(value);
-      } else {
-        wavefunction.push(0);
-      }
-    }
-    wavefunctions.push(wavefunction);
-  }
-
-  return {
-    energies,
-    wavefunctions,
-    xGrid,
-    method: "analytical",
-  };
+  return new InfiniteSquareWellSolution(wellWidth, mass).solve(numStates, gridConfig);
 }

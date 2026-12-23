@@ -34,7 +34,7 @@
 import { defined } from "../../utils/defined.ts";
 import type { BoundStateResult, GridConfig, PotentialFunction } from "../PotentialFunction.js";
 import QuantumConstants from "../QuantumConstants.ts";
-import { AnalyticalSolution } from "./AnalyticalSolution.ts";
+import { AnalyticalSolution, type Eigenstate } from "./AnalyticalSolution.ts";
 import { hermiteFunctions } from "./math-utilities.ts";
 
 /**
@@ -72,157 +72,48 @@ function calculateHarmonicOscillatorTurningPoints(
 }
 
 /**
- * Calculate the first derivative of the wavefunction for a harmonic oscillator.
- *
- * For ψ_n(x) = √α φ_n(ξ), where φ_n is the normalized Hermite function, ξ = αx and α = √(mω/ℏ):
- * ψ'_n(x) = α^(3/2) [√(2n) φ_(n−1)(ξ) − ξ φ_n(ξ)]
- *
- * @param springConstant - Spring constant k in N/m
- * @param mass - Particle mass in kg
- * @param stateIndex - Index of the eigenstate (0 for ground state, 1 for first excited, etc.)
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of first derivative values
- */
-function calculateHarmonicOscillatorWavefunctionFirstDerivative(
-  springConstant: number,
-  mass: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const { HBAR } = QuantumConstants;
-  const n = stateIndex; // Quantum number (0, 1, 2, ...)
-  const omega = Math.sqrt(springConstant / mass);
-  const alpha = Math.sqrt((mass * omega) / HBAR);
-  const firstDerivative: number[] = [];
-
-  for (const x of xGrid) {
-    const xi = alpha * x;
-    const phi = hermiteFunctions(n + 1, xi);
-    const current = defined(phi[n]);
-    const previous = phi[n - 1] ?? 0;
-    // ψ_n(x) = √α φ_n(αx), and φ'_n(ξ) = √(2n) φ_(n−1)(ξ) − ξ φ_n(ξ)
-    firstDerivative.push(alpha ** 1.5 * (Math.sqrt(2 * n) * previous - xi * current));
-  }
-
-  return firstDerivative;
-}
-
-/**
- * Calculate the second derivative of the wavefunction for a harmonic oscillator.
- *
- * For ψ_n(x) = √α φ_n(ξ), where φ_n is the normalized Hermite function, ξ = αx and α = √(mω/ℏ),
- * the Schrödinger equation gives ψ''_n(x) = α^(5/2) (ξ² − 2n − 1) φ_n(ξ).
- *
- * @param springConstant - Spring constant k in N/m
- * @param mass - Particle mass in kg
- * @param stateIndex - Index of the eigenstate (0 for ground state, 1 for first excited, etc.)
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of second derivative values
- */
-function calculateHarmonicOscillatorWavefunctionSecondDerivative(
-  springConstant: number,
-  mass: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const { HBAR } = QuantumConstants;
-  const n = stateIndex; // Quantum number (0, 1, 2, ...)
-  const omega = Math.sqrt(springConstant / mass);
-  const alpha = Math.sqrt((mass * omega) / HBAR);
-  const secondDerivative: number[] = [];
-
-  for (const x of xGrid) {
-    const xi = alpha * x;
-    // From the Schrödinger equation: φ''_n(ξ) = (ξ² − 2n − 1) φ_n(ξ), and d²/dx² = α² d²/dξ²
-    secondDerivative.push(alpha ** 2.5 * (xi * xi - 2 * n - 1) * defined(hermiteFunctions(n + 1, xi)[n]));
-  }
-
-  return secondDerivative;
-}
-
-/**
- * Calculate the minimum and maximum values of the wavefunction for a harmonic oscillator.
- *
- * For ψ_n(x) = N_n · exp(-αx²/2) · H_n(√α x), the function is sampled at multiple points
- * in the range [xMin, xMax] to find the extrema and their positions.
- *
- * @param springConstant - Spring constant k in N/m
- * @param mass - Particle mass in kg
- * @param stateIndex - Index of the eigenstate (0 for ground state, 1 for first excited, etc.)
- * @param xMin - Left boundary of the region in meters
- * @param xMax - Right boundary of the region in meters
- * @param numPoints - Number of points to sample (default: 1000)
- * @returns Object containing min/max values and x-positions of all extrema
- */
-function calculateHarmonicOscillatorWavefunctionMinMax(
-  springConstant: number,
-  mass: number,
-  stateIndex: number,
-  xMin: number,
-  xMax: number,
-  numPoints: number = 1000,
-): { min: number; max: number; extremaPositions: number[] } {
-  const { HBAR } = QuantumConstants;
-  const n = stateIndex; // Quantum number (0, 1, 2, ...)
-  const omega = Math.sqrt(springConstant / mass);
-  const alpha = Math.sqrt((mass * omega) / HBAR);
-  let min = Infinity;
-  let max = -Infinity;
-  const extremaPositions: number[] = [];
-
-  const dx = (xMax - xMin) / (numPoints - 1);
-  let prevDerivativeSign: number | null = null;
-
-  for (let i = 0; i < numPoints; i++) {
-    const x = xMin + i * dx;
-
-    const xi = alpha * x;
-    const phi = hermiteFunctions(n + 1, xi);
-    const current = defined(phi[n]);
-    const previous = phi[n - 1] ?? 0;
-    const psi = Math.sqrt(alpha) * current;
-    // The sign of ψ'_n(x) is that of φ'_n(ξ) = √(2n) φ_(n−1)(ξ) − ξ φ_n(ξ)
-    const derivative = alpha ** 1.5 * (Math.sqrt(2 * n) * previous - xi * current);
-
-    if (psi < min) {
-      min = psi;
-    }
-    if (psi > max) {
-      max = psi;
-    }
-
-    // Detect extrema by sign change in derivative
-    const currentDerivativeSign = Math.sign(derivative);
-    if (
-      prevDerivativeSign !== null &&
-      currentDerivativeSign !== prevDerivativeSign &&
-      prevDerivativeSign !== 0 &&
-      Math.abs(derivative) > 1e-10 // Avoid numerical noise
-    ) {
-      extremaPositions.push(x);
-    }
-    prevDerivativeSign = currentDerivativeSign;
-  }
-
-  return { min, max, extremaPositions };
-}
-
-/**
  * Class-based implementation of harmonic oscillator analytical solution.
  * Extends the AnalyticalSolution abstract base class.
  */
 export class HarmonicOscillatorSolution extends AnalyticalSolution {
   private readonly springConstant: number;
-  private readonly mass: number;
 
   constructor(springConstant: number, mass: number) {
-    super();
+    super(mass);
     this.springConstant = springConstant;
-    this.mass = mass;
   }
 
-  solve(numStates: number, gridConfig: GridConfig): BoundStateResult {
-    return solveHarmonicOscillator(this.springConstant, this.mass, numStates, gridConfig);
+  protected override hasInfiniteSpectrum(): boolean {
+    return true;
+  }
+
+  /** Inverse length α = √(mω/ℏ) that makes x dimensionless, ξ = αx */
+  private getAlpha(): number {
+    const omega = Math.sqrt(this.springConstant / this.mass);
+    return Math.sqrt((this.mass * omega) / QuantumConstants.HBAR);
+  }
+
+  /** E_n = ℏω(n + 1/2) and ψ_n(x) = √α φ_n(αx), with φ_n the normalized Hermite function */
+  protected override createEigenstates(numStates: number): Eigenstate[] {
+    const omega = Math.sqrt(this.springConstant / this.mass);
+    const alpha = this.getAlpha();
+    return Array.from({ length: numStates }, (_, n) => ({
+      energy: QuantumConstants.HBAR * omega * (n + 0.5),
+      wavefunction: (x) => Math.sqrt(alpha) * defined(hermiteFunctions(n + 1, alpha * x)[n]),
+    }));
+  }
+
+  /** One Hermite recurrence per position gives every state. */
+  protected override sampleEigenstates(states: readonly Eigenstate[], xGrid: readonly number[]): number[][] {
+    const alpha = this.getAlpha();
+    const wavefunctions: number[][] = states.map(() => []);
+    for (const x of xGrid) {
+      const phi = hermiteFunctions(states.length, alpha * x);
+      wavefunctions.forEach((wavefunction, n) => {
+        wavefunction.push(Math.sqrt(alpha) * defined(phi[n]));
+      });
+    }
+    return wavefunctions;
   }
 
   createPotential(): PotentialFunction {
@@ -230,32 +121,7 @@ export class HarmonicOscillatorSolution extends AnalyticalSolution {
   }
 
   calculateTurningPoints(energy: number): Array<{ left: number; right: number }> {
-    const points = calculateHarmonicOscillatorTurningPoints(this.springConstant, energy);
-    return [points]; // Return as array with single element for simple single-well potential
-  }
-
-  calculateWavefunctionFirstDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculateHarmonicOscillatorWavefunctionFirstDerivative(this.springConstant, this.mass, stateIndex, xGrid);
-  }
-
-  calculateWavefunctionSecondDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculateHarmonicOscillatorWavefunctionSecondDerivative(this.springConstant, this.mass, stateIndex, xGrid);
-  }
-
-  calculateWavefunctionMinMax(
-    stateIndex: number,
-    xMin: number,
-    xMax: number,
-    numPoints?: number,
-  ): { min: number; max: number; extremaPositions: number[] } {
-    return calculateHarmonicOscillatorWavefunctionMinMax(
-      this.springConstant,
-      this.mass,
-      stateIndex,
-      xMin,
-      xMax,
-      numPoints,
-    );
+    return [calculateHarmonicOscillatorTurningPoints(this.springConstant, energy)];
   }
 }
 
@@ -275,46 +141,7 @@ export function solveHarmonicOscillator(
   numStates: number,
   gridConfig: GridConfig,
 ): BoundStateResult {
-  const { HBAR } = QuantumConstants;
-  const omega = Math.sqrt(springConstant / mass);
-
-  // Calculate energies: E_n = ℏω(n + 1/2) for n = 0, 1, 2, ...
-  const energies: number[] = [];
-  for (let n = 0; n < numStates; n++) {
-    const energy = HBAR * omega * (n + 0.5);
-    energies.push(energy);
-  }
-
-  // Generate grid
-  const numPoints = gridConfig.numPoints;
-  const xGrid: number[] = [];
-  const dx = (gridConfig.xMax - gridConfig.xMin) / (numPoints - 1);
-  for (let i = 0; i < numPoints; i++) {
-    xGrid.push(gridConfig.xMin + i * dx);
-  }
-
-  // Calculate wavefunctions from the normalized Hermite functions
-  // ψ_n(x) = (1/√(2^n n!)) * (mω/πℏ)^(1/4) * exp(-mωx^2/(2ℏ)) * H_n(√(mω/ℏ) x) = √α φ_n(αx)
-  const wavefunctions: number[][] = [];
-  const alpha = Math.sqrt((mass * omega) / HBAR);
-
-  for (let n = 0; n < numStates; n++) {
-    wavefunctions.push([]);
-  }
-  for (const x of xGrid) {
-    // ψ_n(x) = √α φ_n(αx), with φ_n the normalized Hermite function; one recurrence gives every state
-    const phi = hermiteFunctions(numStates, alpha * x);
-    for (let n = 0; n < numStates; n++) {
-      defined(wavefunctions[n]).push(Math.sqrt(alpha) * defined(phi[n]));
-    }
-  }
-
-  return {
-    energies,
-    wavefunctions,
-    xGrid,
-    method: "analytical",
-  };
+  return new HarmonicOscillatorSolution(springConstant, mass).solve(numStates, gridConfig);
 }
 
 /**

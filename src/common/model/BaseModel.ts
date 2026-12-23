@@ -4,7 +4,7 @@
  */
 
 import { NumberProperty, Property, stepTimer, type TimerListener, type TReadOnlyProperty } from "scenerystack/axon";
-import { Range } from "scenerystack/dot";
+import { clamp, Range } from "scenerystack/dot";
 import type { TModel } from "scenerystack/joist";
 import quantumPotentialQueryParameters from "../../preferences/quantumPotentialQueryParameters.js";
 import { defined } from "../utils/defined.js";
@@ -28,7 +28,6 @@ export type BaseModelOptions = {
   wellWidth?: number; // nm
   wellDepth?: number; // eV
   wellWidthRange?: Range; // nm
-  superpositionConfig?: SuperpositionConfig;
 };
 
 /** ψ(x,t) of the current superposition on the bound-state grid. Shared by every caller; do not mutate. */
@@ -39,6 +38,9 @@ export type TimeEvolvedSuperposition = {
   readonly probabilityDensity: readonly number[];
   readonly maxMagnitude: number;
 };
+
+/** Marks the single state selected on the energy chart; its coefficients follow the selection. */
+const SINGLE_STATE_CONFIG: SuperpositionConfig = { type: SuperpositionType.SINGLE, amplitudes: [1], phases: [0] };
 
 /** Divides a wave function in m^-1/2 by this to get nm^-1/2, preserving ∫|ψ|² dx = 1. */
 const WAVEFUNCTION_M_TO_NM_DIVISOR = Math.sqrt(QuantumConstants.M_TO_NM);
@@ -149,8 +151,10 @@ export abstract class BaseModel implements TModel {
 
   // undefined means stale/uncomputed; null means a completed solve found no states.
   protected boundStateResult: BoundStateResult | null | undefined = undefined;
-  private wavePacketProjection: {
+  // The coefficients of the chosen superposition on the current states, for the inputs they were computed from
+  private superpositionProjection: {
     states: BoundStateResult;
+    chosen: SuperpositionConfig;
     key: string;
     config: SuperpositionConfig;
   } | null = null;
@@ -171,6 +175,9 @@ export abstract class BaseModel implements TModel {
 
   // Guard flag to prevent reentry in step method
   private isStepping: boolean = false;
+
+  // Whether the selected level is being changed by the model itself rather than by the user
+  private isAdjustingSelection: boolean = false;
 
   protected constructor(options: BaseModelOptions) {
     this.screenKind = options.screenKind;
@@ -208,13 +215,14 @@ export abstract class BaseModel implements TModel {
 
     // Initialize superposition state
     this.superpositionTypeProperty = new Property<SuperpositionType>(SuperpositionType.SINGLE);
-    this.superpositionConfigProperty = new Property<SuperpositionConfig>(
-      options.superpositionConfig ?? {
-        type: SuperpositionType.SINGLE,
-        amplitudes: [1.0],
-        phases: [0],
-      },
-    );
+    this.superpositionConfigProperty = new Property<SuperpositionConfig>(SINGLE_STATE_CONFIG);
+
+    // Choosing an energy level shows that level, so it leaves a superposition
+    this.selectedEnergyLevelIndexProperty.lazyLink(() => {
+      if (!this.isAdjustingSelection) {
+        this.showSingleState();
+      }
+    });
 
     // Numerov by default; ?numericalMethod=fgh selects the FGH cross-check
     this.solver = new Schrodinger1DSolver(quantumPotentialQueryParameters.numericalMethod as NumericalMethod);
@@ -249,7 +257,7 @@ export abstract class BaseModel implements TModel {
    */
   private applyBoundStateInvalidation(): void {
     this.boundStateResult = undefined;
-    this.wavePacketProjection = null;
+    this.superpositionProjection = null;
     this.wavenumberTransforms.clear();
     this.superpositionCache = null;
     this._potentialRevisionProperty.value++;
@@ -354,7 +362,9 @@ export abstract class BaseModel implements TModel {
     if (this.boundStateResult) {
       const maxIndex = Math.max(0, this.boundStateResult.energies.length - 1);
       if (this.selectedEnergyLevelIndexProperty.value > maxIndex) {
+        this.isAdjustingSelection = true;
         this.selectedEnergyLevelIndexProperty.value = maxIndex;
+        this.isAdjustingSelection = false;
       }
     }
   }
@@ -412,26 +422,63 @@ export abstract class BaseModel implements TModel {
     return this.boundStateResult ?? null;
   }
 
-  /** Reproject a spatial preset when the bound states or its parameters change. */
+  /** Shows the state selected on the energy chart, leaving any superposition. */
+  public showSingleState(): void {
+    this.superpositionTypeProperty.value = SuperpositionType.SINGLE;
+    this.superpositionConfigProperty.value = SINGLE_STATE_CONFIG;
+  }
+
+  /** Selects a level (0-indexed) and shows it, also when it was already selected behind a superposition. */
+  public selectEnergyLevel(index: number): void {
+    this.selectedEnergyLevelIndexProperty.value = index;
+    this.showSingleState();
+  }
+
+  /**
+   * The coefficients of the chosen superposition on the given states. superpositionConfigProperty records what was
+   * chosen, for the states bound at that moment; this carries the choice over to the current ones, so that presets
+   * keep their meaning and Σ|cₙ|² stays 1 when the potential, the mass or the number of states changes.
+   */
   public getSuperpositionConfigForBoundStates(states: BoundStateResult): SuperpositionConfig {
-    const config = this.superpositionConfigProperty.value;
-    const type = this.superpositionTypeProperty.value;
-    if (config.type !== type || !isSpatialPresetType(type)) {
-      return config;
-    }
-    const position = config.position ?? 0;
-    const width = config.width ?? 0.5;
-    const momentum = config.momentum ?? 2;
-    const secondPosition = config.secondPosition ?? 1.5;
-    const relativePhase = config.relativePhase ?? 0;
-    const key = `${type}:${position}:${width}:${momentum}:${secondPosition}:${relativePhase}`;
-    const cached = this.wavePacketProjection;
-    if (cached && cached.states === states && cached.key === key) {
+    const chosen = this.superpositionConfigProperty.value;
+    const key = this.getSuperpositionKey();
+    const cached = this.superpositionProjection;
+    if (cached && cached.states === states && cached.chosen === chosen && cached.key === key) {
       return cached.config;
     }
-    const projected = createProjectedWavePacket(states, config);
-    this.wavePacketProjection = { states, key, config: projected };
-    return projected;
+    const config = this.createSuperpositionConfig(states);
+    this.superpositionProjection = { states, chosen, key, config };
+    return config;
+  }
+
+  /** Identifies the Properties, other than superpositionConfigProperty, that createSuperpositionConfig reads. */
+  protected getSuperpositionKey(): string {
+    return `${this.superpositionTypeProperty.value}:${this.selectedEnergyLevelIndexProperty.value}`;
+  }
+
+  /** Computes getSuperpositionConfigForBoundStates. Subclasses extend it with presets of their own. */
+  protected createSuperpositionConfig(states: BoundStateResult): SuperpositionConfig {
+    const type = this.superpositionTypeProperty.value;
+    const chosen = this.superpositionConfigProperty.value;
+    if (isSpatialPresetType(type)) {
+      return createProjectedWavePacket(states, { ...chosen, type });
+    }
+    const count = states.energies.length;
+    if (type === SuperpositionType.SINGLE || count < 2) {
+      return { ...createEqualSuperposition(count, [this.selectedEnergyLevelIndexProperty.value]), type };
+    }
+    if (type === SuperpositionType.PSI_I_PSI_J) {
+      // A state that is no longer bound is replaced by the highest one that is
+      const [first, second] = chosen.stateIndices ?? [0, 1];
+      const firstIndex = clamp(first, 0, count - 1);
+      const secondIndex = clamp(second, 0, count - 1);
+      const stateIndices: [number, number] = [
+        firstIndex,
+        secondIndex !== firstIndex ? secondIndex : firstIndex > 0 ? firstIndex - 1 : 1,
+      ];
+      return { ...createEqualSuperposition(count, stateIndices), type, stateIndices };
+    }
+    return createNormalizedConfig(chosen, count);
   }
 
   /**
@@ -936,25 +983,24 @@ export abstract class BaseModel implements TModel {
 
     const xInM = xNm * QuantumConstants.NM_TO_M;
 
-    // Interpolated value (m^-1/2) and grid derivatives; null outside the grid's interior
-    const sample = sampleOnGrid(boundStates.xGrid, wavefunction, xInM);
+    // The closed form when there is one; otherwise values and central differences on the solved grid, which
+    // are null outside its interior
+    const analyticalSolution = this.solver.getAnalyticalSolution();
+    const sample = analyticalSolution
+      ? {
+          value: defined(analyticalSolution.calculateWavefunction(energyIndex, [xInM])[0]),
+          first: defined(analyticalSolution.calculateWavefunctionFirstDerivative(energyIndex, [xInM])[0]),
+          second: defined(analyticalSolution.calculateWavefunctionSecondDerivative(energyIndex, [xInM])[0]),
+        }
+      : sampleOnGrid(boundStates.xGrid, wavefunction, xInM);
     if (!sample) {
       return null;
     }
 
-    // Prefer the analytical derivatives (more accurate) when the solution has them
-    const analyticalSolution = this.solver.getAnalyticalSolution();
-    const firstDerivativeInM = analyticalSolution
-      ? defined(analyticalSolution.calculateWavefunctionFirstDerivative(energyIndex, [xInM])[0])
-      : sample.first;
-    const secondDerivativeInM = analyticalSolution
-      ? defined(analyticalSolution.calculateWavefunctionSecondDerivative(energyIndex, [xInM])[0])
-      : sample.second;
-
     // m → nm: ψ → ψ / M_TO_NM^(1/2), dψ/dx → (dψ/dx) / M_TO_NM^(3/2), d²ψ/dx² → (d²ψ/dx²) / M_TO_NM^(5/2)
     const value = sample.value / WAVEFUNCTION_M_TO_NM_DIVISOR;
-    const firstDerivative = firstDerivativeInM / QuantumConstants.M_TO_NM ** 1.5;
-    const secondDerivative = secondDerivativeInM / QuantumConstants.M_TO_NM ** 2.5;
+    const firstDerivative = sample.first / QuantumConstants.M_TO_NM ** 1.5;
+    const secondDerivative = sample.second / QuantumConstants.M_TO_NM ** 2.5;
 
     // A degenerate solution (e.g. a collapsed grid) can yield non-finite values; report "unavailable"
     if (!(Number.isFinite(value) && Number.isFinite(firstDerivative) && Number.isFinite(secondDerivative))) {
@@ -963,6 +1009,31 @@ export abstract class BaseModel implements TModel {
 
     return { value, firstDerivative, secondDerivative };
   }
+}
+
+/** Coefficients with equal weight on the given states (those that exist) and zero phase. */
+function createEqualSuperposition(
+  count: number,
+  indices: readonly number[],
+): Pick<SuperpositionConfig, "amplitudes" | "phases"> {
+  const amplitudes = new Array<number>(count).fill(0);
+  for (const index of indices) {
+    if (index < count) {
+      amplitudes[index] = 1 / Math.sqrt(indices.length);
+    }
+  }
+  return { amplitudes, phases: new Array<number>(count).fill(0) };
+}
+
+/** The config restricted to the first `count` states and normalized; the ground state when none of its states remain. */
+function createNormalizedConfig(config: SuperpositionConfig, count: number): SuperpositionConfig {
+  const kept = Array.from({ length: count }, (_, n) => config.amplitudes[n] ?? 0);
+  const norm = Math.hypot(...kept);
+  return {
+    ...config,
+    amplitudes: norm > 0 ? kept.map((amplitude) => amplitude / norm) : kept.map((_, n) => (n === 0 ? 1 : 0)),
+    phases: kept.map((_, n) => config.phases[n] ?? 0),
+  };
 }
 
 /**

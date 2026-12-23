@@ -94,6 +94,11 @@ export type GridConfig = {
   xMax: number;
   /** Number of grid points */
   numPoints: number;
+  /**
+   * Set for a grid centred on x = 0 that a closed-form solution may widen or respace so that its states fit: the
+   * largest half-width (m) to use. Omit it to have exactly the grid above.
+   */
+  maxHalfWidth?: number;
 };
 
 /**
@@ -113,6 +118,8 @@ export type BoundStateResult = {
   xGrid: number[];
   /** Whether analytical or numerical solution was used */
   method: SolverMethod;
+  /** Set when more states are bound than are listed, because the number requested was reached */
+  isTruncated?: boolean;
 };
 
 /**

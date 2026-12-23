@@ -18,8 +18,13 @@
 
 import type { BoundStateResult, GridConfig, PotentialFunction } from "../PotentialFunction.js";
 import QuantumConstants from "../QuantumConstants.ts";
-import { AnalyticalSolution } from "./AnalyticalSolution.ts";
+import { AnalyticalSolution, type Eigenstate } from "./AnalyticalSolution.ts";
 import { associatedLaguerre } from "./math-utilities.ts";
+
+// Grid points on each side of the origin (see createGrid): one per CELL_PHASE radians of the wave, within limits
+const CELL_PHASE = 0.2;
+const MIN_POINTS_PER_SIDE = 1000;
+const MAX_POINTS_PER_SIDE = 2000;
 
 /**
  * Class-based implementation of 1D Coulomb potential analytical solution.
@@ -27,16 +32,60 @@ import { associatedLaguerre } from "./math-utilities.ts";
  */
 export class Coulomb1DPotentialSolution extends AnalyticalSolution {
   private readonly coulombStrength: number;
-  private readonly mass: number;
 
   constructor(coulombStrength: number, mass: number) {
-    super();
+    super(mass);
     this.coulombStrength = coulombStrength;
-    this.mass = mass;
   }
 
-  solve(numStates: number, gridConfig: GridConfig): BoundStateResult {
-    return solveCoulomb1DPotential(this.coulombStrength, this.mass, numStates, gridConfig);
+  protected override hasInfiniteSpectrum(): boolean {
+    return true;
+  }
+
+  /** a₀ = ℏ²/(mα) in meters */
+  private getBohrRadius(): number {
+    return QuantumConstants.HBAR ** 2 / (this.mass * this.coulombStrength);
+  }
+
+  /**
+   * E_N = -mα²/(2ℏ²N²) and ψ_N(x) = C_N sign(x) ρ e^(-ρ/2) L_(N-1)^1(ρ), with ρ = 2|x|/(N a₀) and a₀ = ℏ²/(mα).
+   * ∫₀^∞ ρ² e^(-ρ) [L_(N-1)^1(ρ)]² dρ = 2N², so ∫|ψ|² dx = C_N² N a₀ · 2N² = 1 gives C_N.
+   */
+  protected override createEigenstates(numStates: number): Eigenstate[] {
+    const { HBAR } = QuantumConstants;
+    const a0 = this.getBohrRadius();
+    return Array.from({ length: numStates }, (_, n) => {
+      const principal = n + 1;
+      const aN = principal * a0;
+      const normalization = 1 / Math.sqrt(2 * aN * principal * principal);
+      return {
+        energy: -(this.mass * this.coulombStrength ** 2) / (2 * HBAR * HBAR * principal * principal),
+        wavefunction: (x) => {
+          const rho = (2 * Math.abs(x)) / aN;
+          const envelope = rho * Math.exp(-rho / 2);
+          return envelope === 0 ? 0 : Math.sign(x) * normalization * envelope * associatedLaguerre(n, 1, rho);
+        },
+      };
+    });
+  }
+
+  /**
+   * The local wavelength shrinks as √|x| towards the origin, and the Bohr radius as 1/m, so for a heavy particle a
+   * uniform grid would miss the innermost lobes. A grid centred on x = 0 that solve() may widen is
+   * spaced as x ∝ u|u| for uniform u, which gives every lobe about the same number of points: near E = 0 the phase
+   * accumulated from the origin to x is ∫√(2/(a₀x)) dx = √(8x/a₀).
+   */
+  protected override createGrid(gridConfig: GridConfig): number[] {
+    const { xMax, maxHalfWidth } = gridConfig;
+    if (maxHalfWidth === undefined) {
+      return super.createGrid(gridConfig);
+    }
+    const phase = Math.sqrt((8 * xMax) / this.getBohrRadius());
+    const pointsPerSide = Math.min(MAX_POINTS_PER_SIDE, Math.max(MIN_POINTS_PER_SIDE, Math.ceil(phase / CELL_PHASE)));
+    return Array.from({ length: 2 * pointsPerSide + 1 }, (_, i) => {
+      const u = i / pointsPerSide - 1;
+      return xMax * u * Math.abs(u);
+    });
   }
 
   createPotential(): PotentialFunction {
@@ -44,34 +93,13 @@ export class Coulomb1DPotentialSolution extends AnalyticalSolution {
   }
 
   calculateTurningPoints(energy: number): Array<{ left: number; right: number }> {
-    const points = calculateCoulomb1DTurningPoints(this.coulombStrength, energy);
-    return [points]; // Return as array with single element for simple single-well potential
-  }
-
-  calculateWavefunctionFirstDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculateCoulomb1DWavefunctionFirstDerivative(this.coulombStrength, this.mass, stateIndex, xGrid);
-  }
-
-  calculateWavefunctionSecondDerivative(stateIndex: number, xGrid: number[]): number[] {
-    return calculateCoulomb1DWavefunctionSecondDerivative(this.coulombStrength, this.mass, stateIndex, xGrid);
-  }
-
-  calculateWavefunctionMinMax(
-    stateIndex: number,
-    xMin: number,
-    xMax: number,
-    numPoints?: number,
-  ): { min: number; max: number; extremaPositions: number[] } {
-    return calculateCoulomb1DWavefunctionMinMax(this.coulombStrength, this.mass, stateIndex, xMin, xMax, numPoints);
+    return [calculateCoulomb1DTurningPoints(this.coulombStrength, energy)];
   }
 }
 
 /**
  * Analytical solution for the 1D Coulomb potential.
  * V(x) = -α/|x|
- *
- * This potential has a singularity at x=0 and describes a 1D hydrogen-like atom.
- * The energy eigenvalues are E_N = -mα²/(2ℏ²N²), N = 1, 2, ...
  *
  * @param coulombStrength - Coulomb strength parameter α in J·m
  * @param mass - Particle mass in kg
@@ -85,74 +113,7 @@ export function solveCoulomb1DPotential(
   numStates: number,
   gridConfig: GridConfig,
 ): BoundStateResult {
-  const { HBAR } = QuantumConstants;
-  const alpha = coulombStrength;
-
-  // State index n corresponds to principal quantum number N = n + 1.
-  const energies: number[] = [];
-  for (let n = 0; n < numStates; n++) {
-    const energy = -(mass * alpha * alpha) / (2 * HBAR * HBAR * (n + 1) * (n + 1));
-    energies.push(energy);
-  }
-
-  // Generate grid
-  const numPoints = gridConfig.numPoints;
-  const xGrid: number[] = [];
-  const dx = (gridConfig.xMax - gridConfig.xMin) / (numPoints - 1);
-  for (let i = 0; i < numPoints; i++) {
-    xGrid.push(gridConfig.xMin + i * dx);
-  }
-
-  // Bohr radius a₀ = ℏ²/(mα)
-  const a0 = (HBAR * HBAR) / (mass * alpha);
-
-  // Calculate wavefunctions
-  // Evaluate the regular odd-parity Laguerre eigenfunctions.
-  const wavefunctions: number[][] = [];
-
-  for (let n = 0; n < numStates; n++) {
-    const wavefunction: number[] = [];
-
-    // Principal quantum number of the regular Coulomb state
-    const principal = n + 1;
-    const aN = principal * a0;
-
-    // Normalization constant for 1D Coulomb
-    // For ψ_n(x) = N * ρ * exp(-ρ/2) * L_n^1(ρ) where ρ = 2|x|/a_n
-    // with ∫_{-∞}^{∞} |ψ|² dx = 1
-    // Computing: ∫_{-∞}^{∞} |sign(x) * N * ρ * exp(-ρ/2) * L_n^1(ρ)|² dx
-    //          = 2 ∫_0^∞ |N * ρ * exp(-ρ/2) * L_n^1(ρ)|² * (a_n/2) dρ
-    //          = N² * a_n * ∫_0^∞ ρ² * exp(-ρ) * |L_n^1(ρ)|² dρ
-    // For L_n^1, the integral ∫_0^∞ ρ² * exp(-ρ) * |L_n^1(ρ)|² dρ = 2(n+1)²
-    // Therefore: N² * a_n * 2(n+1)² = 1
-    const normalization = Math.sqrt(1.0 / (2 * aN * (n + 1) * (n + 1)));
-
-    for (const x of xGrid) {
-      const absX = Math.abs(x);
-      const rho = (2 * absX) / aN;
-
-      // Wavefunction: ψ(x) = sign(x) * ρ * N * exp(-ρ/2) * L_n^1(ρ)
-      // The factor of ρ ensures linear behavior near x=0: ψ(x) ≈ C*x
-      // ODD parity: ψ(-x) = -ψ(x), which matches the energy formula E_N = -E_R/N²
-      const laguerre = associatedLaguerre(n, 1, rho);
-      const radialPart = normalization * rho * Math.exp(-rho / 2) * laguerre;
-
-      // Apply sign(x) for odd parity
-      // Since radialPart ~ ρ ~ |x| near origin, and sign(x) * |x| = x,
-      // we get ψ(x) ~ x near the origin (linear behavior)
-      const value = Math.sign(x) * radialPart;
-
-      wavefunction.push(value);
-    }
-    wavefunctions.push(wavefunction);
-  }
-
-  return {
-    energies,
-    wavefunctions,
-    xGrid,
-    method: "analytical",
-  };
+  return new Coulomb1DPotentialSolution(coulombStrength, mass).solve(numStates, gridConfig);
 }
 
 /**
@@ -191,205 +152,4 @@ function calculateCoulomb1DTurningPoints(coulombStrength: number, energy: number
     left: -turningRadius,
     right: turningRadius,
   };
-}
-
-/**
- * Calculate the first derivative of the wavefunction for a 1D Coulomb potential.
- * Uses numerical differentiation on the analytical wavefunction.
- *
- * @param coulombStrength - Coulomb strength parameter α in J·m
- * @param mass - Particle mass in kg
- * @param stateIndex - Index of the eigenstate (0 for ground state, etc.)
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of first derivative values
- */
-function calculateCoulomb1DWavefunctionFirstDerivative(
-  coulombStrength: number,
-  mass: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const { HBAR } = QuantumConstants;
-  const alpha = coulombStrength;
-  const n = stateIndex;
-  const principal = n + 1;
-  const a0 = (HBAR * HBAR) / (mass * alpha);
-  const aN = principal * a0;
-  const normalization = Math.sqrt(1.0 / (2 * aN * (n + 1) * (n + 1)));
-
-  const firstDerivative: number[] = [];
-  const h = 1e-12; // Small step for numerical differentiation
-
-  // Helper function to evaluate wavefunction
-  const evaluatePsi = (x: number): number => {
-    const absX = Math.abs(x);
-    const rho = (2 * absX) / aN;
-    const laguerre = associatedLaguerre(n, 1, rho);
-    const radialPart = normalization * rho * Math.exp(-rho / 2) * laguerre;
-    return Math.sign(x) * radialPart;
-  };
-
-  for (const x of xGrid) {
-    // Handle near-singularity carefully
-    if (Math.abs(x) < 2 * h) {
-      // Very close to singularity - use the fact that ψ(x) ~ x near origin
-      // Since L_n^1(0) = n + 1, ψ'(0) = 2 N C_N / (N a₀).
-      firstDerivative.push((2 * (n + 1) * normalization) / aN);
-      continue;
-    }
-
-    // Evaluate at x-h and x+h
-    const xMinus = x - h;
-    const xPlus = x + h;
-
-    const psiMinus = evaluatePsi(xMinus);
-    const psiPlus = evaluatePsi(xPlus);
-
-    // First derivative using central difference
-    const firstDeriv = (psiPlus - psiMinus) / (2 * h);
-    firstDerivative.push(firstDeriv);
-  }
-
-  return firstDerivative;
-}
-
-/**
- * Calculate the second derivative of the wavefunction for a 1D Coulomb potential.
- * Uses numerical differentiation on the analytical wavefunction.
- *
- * @param coulombStrength - Coulomb strength parameter α in J·m
- * @param mass - Particle mass in kg
- * @param stateIndex - Index of the eigenstate (0 for ground state, etc.)
- * @param xGrid - Array of x positions in meters where derivatives should be evaluated
- * @returns Array of second derivative values
- */
-function calculateCoulomb1DWavefunctionSecondDerivative(
-  coulombStrength: number,
-  mass: number,
-  stateIndex: number,
-  xGrid: number[],
-): number[] {
-  const { HBAR } = QuantumConstants;
-  const alpha = coulombStrength;
-  const n = stateIndex;
-  const principal = n + 1;
-  const a0 = (HBAR * HBAR) / (mass * alpha);
-  const aN = principal * a0;
-  const normalization = Math.sqrt(1.0 / (2 * aN * (n + 1) * (n + 1)));
-
-  const secondDerivative: number[] = [];
-  const h = 1e-12; // Small step for numerical differentiation
-
-  // Helper function to evaluate wavefunction
-  const evaluatePsi = (x: number): number => {
-    const absX = Math.abs(x);
-    const rho = (2 * absX) / aN;
-    const laguerre = associatedLaguerre(n, 1, rho);
-    const radialPart = normalization * rho * Math.exp(-rho / 2) * laguerre;
-    return Math.sign(x) * radialPart;
-  };
-
-  for (const x of xGrid) {
-    // Handle near-singularity carefully
-    if (Math.abs(x) < 2 * h) {
-      // Very close to singularity - derivative is undefined/infinite
-      // But we can use the fact that ψ(x) ~ x near origin
-      // So ψ''(0) should be 0
-      secondDerivative.push(0);
-      continue;
-    }
-
-    // Evaluate at x-h, x, x+h
-    const xMinus = x - h;
-    const xPlus = x + h;
-
-    const psiMinus = evaluatePsi(xMinus);
-    const psi = evaluatePsi(x);
-    const psiPlus = evaluatePsi(xPlus);
-
-    // Second derivative using central difference
-    const secondDeriv = (psiPlus - 2 * psi + psiMinus) / (h * h);
-    secondDerivative.push(secondDeriv);
-  }
-
-  return secondDerivative;
-}
-
-/**
- * Calculate the minimum and maximum values of the wavefunction for a 1D Coulomb potential.
- *
- * @param coulombStrength - Coulomb strength parameter α in J·m
- * @param mass - Particle mass in kg
- * @param stateIndex - Index of the eigenstate (0 for ground state, etc.)
- * @param xMin - Left boundary of the region in meters
- * @param xMax - Right boundary of the region in meters
- * @param numPoints - Number of points to sample (default: 1000)
- * @returns Object containing min/max values and x-positions of all extrema
- */
-function calculateCoulomb1DWavefunctionMinMax(
-  coulombStrength: number,
-  mass: number,
-  stateIndex: number,
-  xMin: number,
-  xMax: number,
-  numPoints: number = 1000,
-): { min: number; max: number; extremaPositions: number[] } {
-  const { HBAR } = QuantumConstants;
-  const alpha = coulombStrength;
-  const n = stateIndex;
-  const principal = n + 1;
-  const a0 = (HBAR * HBAR) / (mass * alpha);
-  const aN = principal * a0;
-  const normalization = Math.sqrt(1.0 / (2 * aN * (n + 1) * (n + 1)));
-
-  let min = Infinity;
-  let max = -Infinity;
-  const extremaPositions: number[] = [];
-
-  const dx = (xMax - xMin) / (numPoints - 1);
-  const h = 1e-12; // Small step for numerical derivative
-  let prevDerivativeSign: number | null = null;
-
-  // Helper function to calculate psi at a given x
-  const calculatePsi = (x: number): number => {
-    const absX = Math.abs(x);
-    const rho = (2 * absX) / aN;
-    const laguerre = associatedLaguerre(n, 1, rho);
-    const radialPart = normalization * rho * Math.exp(-rho / 2) * laguerre;
-    return Math.sign(x) * radialPart;
-  };
-
-  for (let i = 0; i < numPoints; i++) {
-    const x = xMin + i * dx;
-    const psi = calculatePsi(x);
-
-    // Calculate derivative using central difference for extrema detection
-    let derivative = 0;
-    if (i > 0 && i < numPoints - 1) {
-      const psiMinus = calculatePsi(x - h);
-      const psiPlus = calculatePsi(x + h);
-      derivative = (psiPlus - psiMinus) / (2 * h);
-    }
-
-    if (psi < min) {
-      min = psi;
-    }
-    if (psi > max) {
-      max = psi;
-    }
-
-    // Detect extrema by sign change in derivative
-    const currentDerivativeSign = Math.sign(derivative);
-    if (
-      prevDerivativeSign !== null &&
-      currentDerivativeSign !== prevDerivativeSign &&
-      prevDerivativeSign !== 0 &&
-      Math.abs(derivative) > 1e-10 // Avoid numerical noise
-    ) {
-      extremaPositions.push(x);
-    }
-    prevDerivativeSign = currentDerivativeSign;
-  }
-
-  return { min, max, extremaPositions };
 }

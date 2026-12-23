@@ -3,22 +3,8 @@
  * Used by asymmetric-triangle-potential and triangular-potential solvers.
  */
 
-import { defined } from "../../utils/defined.ts";
-import type { GridConfig } from "../PotentialFunction.js";
 import QuantumConstants from "../QuantumConstants.ts";
-import { airyAi } from "./math-utilities.ts";
-
-/**
- * Pre-computed zeros of the Airy function Ai(z).
- * These are the first 30 zeros (negative values where Ai(z_n) = 0).
- */
-const AIRY_ZEROS = [
-  -2.33810741046, -4.08794944413, -5.5205598281, -6.78670809007, -7.94413358712, -9.02265085334, -10.0401743416,
-  -11.0085243037, -11.9360155632, -12.8287767529, -13.6914890352, -14.5278299518, -15.3407550016, -16.1328355283,
-  -16.9062914467, -17.6629059623, -18.4040686682, -19.1316436363, -19.8471121589, -20.5516776771, -21.2463345333,
-  -21.931907637, -22.6091606826, -23.278791381, -23.9414358498, -24.5976826013, -25.2480724088, -25.8930940959,
-  -26.5331934669, -27.1687726548,
-];
+import { airy } from "./math-utilities.ts";
 
 /**
  * Calculate the Airy scaling parameter α = (2mF/ℏ²)^(1/3)
@@ -32,79 +18,30 @@ export function calculateAiryAlpha(mass: number, slope: number): number {
   return ((2 * mass * slope) / (HBAR * HBAR)) ** (1 / 3);
 }
 
-/**
- * Asymptotic approximation for Airy zeros when n >= 30
- * z_n ≈ -(3π(4n-1)/8)^(2/3)
- * (Internal helper)
- *
- * @param n - Zero index (1-indexed, so first zero is n=1)
- * @returns Approximate value of the n-th Airy zero
- */
-function getApproximateAiryZero(n: number): number {
-  return -(((3 * Math.PI * (4 * n - 1)) / 8) ** (2 / 3));
-}
+/** Zeros of Ai found so far, by index. */
+const airyZeros: number[] = [];
+
+/** Newton steps from the asymptotic estimate; it is good to 3 digits for the first zero and converges quadratically. */
+const AIRY_ZERO_NEWTON_STEPS = 4;
 
 /**
- * Refine an Airy zero using Newton-Raphson method.
- * Finds z where Ai(z) = 0.
- * (Internal helper)
- *
- * @param initialGuess - Initial estimate for the zero
- * @param maxIterations - Maximum number of Newton-Raphson iterations
- * @param tolerance - Convergence tolerance
- * @returns Refined value of the Airy zero
- */
-function refineAiryZero(initialGuess: number, maxIterations: number = 10, tolerance: number = 1e-10): number {
-  let z = initialGuess;
-  const h = 1e-6; // Small step for numerical derivative
-
-  for (let iter = 0; iter < maxIterations; iter++) {
-    const aiZ = airyAi(z);
-
-    // Check convergence
-    if (Math.abs(aiZ) < tolerance) {
-      break;
-    }
-
-    // Numerical derivative: Ai'(z) ≈ (Ai(z+h) - Ai(z-h)) / (2h)
-    const aiZPlusH = airyAi(z + h);
-    const aiZMinusH = airyAi(z - h);
-    const aiPrime = (aiZPlusH - aiZMinusH) / (2 * h);
-
-    // Newton-Raphson step: z_new = z - Ai(z) / Ai'(z)
-    if (Math.abs(aiPrime) < 1e-12) {
-      // Derivative too small, can't continue
-      break;
-    }
-
-    const zNew = z - aiZ / aiPrime;
-
-    // Check for convergence
-    if (Math.abs(zNew - z) < tolerance) {
-      z = zNew;
-      break;
-    }
-
-    z = zNew;
-  }
-
-  return z;
-}
-
-/**
- * Get the n-th Airy zero, using pre-computed values when available
- * and asymptotic approximation with refinement for larger n.
+ * Get the n-th zero of Ai: the asymptotic series (DLMF 9.9.6 and 9.9.18) refined by Newton's method.
  *
  * @param n - Zero index (0-indexed)
- * @returns Value of the n-th Airy zero
+ * @returns Value of the n-th Airy zero (negative)
  */
 export function getAiryZero(n: number): number {
-  if (n < AIRY_ZEROS.length) {
-    return defined(AIRY_ZEROS[n]);
+  let zero = airyZeros[n];
+  if (zero === undefined) {
+    const t = (3 * Math.PI * (4 * n + 3)) / 8;
+    zero = -(t ** (2 / 3)) * (1 + 5 / (48 * t ** 2) - 5 / (36 * t ** 4));
+    for (let i = 0; i < AIRY_ZERO_NEWTON_STEPS; i++) {
+      const { ai, aiPrime } = airy(zero);
+      zero -= ai / aiPrime;
+    }
+    airyZeros[n] = zero;
   }
-  // Use asymptotic approximation for states beyond the pre-computed ones
-  const initialGuess = getApproximateAiryZero(n + 1); // n+1 because zeros are 1-indexed
-  return refineAiryZero(initialGuess);
+  return zero;
 }
 
 /**
@@ -123,79 +60,12 @@ export function calculateTriangularWellEnergy(airyZero: number, mass: number, sl
 }
 
 /**
- * Generate a uniform grid of x-positions.
- *
- * @param gridConfig - Grid configuration with xMin, xMax, and numPoints
- * @returns Object containing xGrid array and dx spacing
- */
-export function generateGrid(gridConfig: GridConfig): {
-  xGrid: number[];
-  dx: number;
-} {
-  const numPoints = gridConfig.numPoints;
-  const dx = (gridConfig.xMax - gridConfig.xMin) / (numPoints - 1);
-  const xGrid: number[] = [];
-
-  for (let i = 0; i < numPoints; i++) {
-    xGrid.push(gridConfig.xMin + i * dx);
-  }
-
-  return { xGrid, dx };
-}
-
-/**
- * Normalize a wavefunction using numerical integration.
- *
- * @param psiRaw - Unnormalized wavefunction values
- * @param dx - Grid spacing
- * @returns Normalized wavefunction
- */
-export function normalizeWavefunction(psiRaw: number[], dx: number): number[] {
-  let normSq = 0;
-  for (const psi of psiRaw) {
-    normSq += psi * psi * dx;
-  }
-  const norm = 1 / Math.sqrt(normSq);
-
-  return psiRaw.map((psi) => norm * psi);
-}
-
-/**
- * Apply sign convention to wavefunction.
- * Ensures ground state (n=0) is positive at maximum, and alternates for excited states.
- *
- * @param wavefunction - Wavefunction values
- * @param stateIndex - Quantum state index (0 for ground state)
- * @returns Wavefunction with consistent sign convention
- */
-export function applySignConvention(wavefunction: number[], stateIndex: number): number[] {
-  // Find the maximum absolute value
-  let maxAbsIndex = 0;
-  let maxAbsValue = 0;
-  for (let i = 0; i < wavefunction.length; i++) {
-    if (Math.abs(defined(wavefunction[i])) > maxAbsValue) {
-      maxAbsValue = Math.abs(defined(wavefunction[i]));
-      maxAbsIndex = i;
-    }
-  }
-
-  // For ground state (n=0), ensure it's positive
-  // For excited states, use alternating convention based on state index
-  const shouldBePositive = stateIndex % 2 === 0;
-  if (defined(wavefunction[maxAbsIndex]) > 0 !== shouldBePositive) {
-    return wavefunction.map((psi) => -psi);
-  }
-
-  return wavefunction;
-}
-
-/**
  * Refine a root using bisection method.
  *
  * @param f - Function to find root of
  * @param a - Left bracket
  * @param b - Right bracket
- * @param tolerance - Convergence tolerance
+ * @param tolerance - Absolute tolerance on the root, in the units of a and b
  * @param maxIterations - Maximum iterations
  * @returns Refined root value, or null if no sign change
  */
@@ -219,7 +89,7 @@ export function refineBisection(
     const c = (lo + hi) / 2;
     const fc = f(c);
 
-    if (Math.abs(fc) < tolerance || (hi - lo) / 2 < tolerance) {
+    if (fc === 0 || (hi - lo) / 2 < tolerance) {
       return c;
     }
 
