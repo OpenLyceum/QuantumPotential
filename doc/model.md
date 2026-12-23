@@ -15,12 +15,13 @@ Quantum Potential solves the one-dimensional time-independent Schrödinger equat
 live as the learner reshapes potential wells, adjusts particle mass or forms superpositions across
 four screens:
 
-1. **Intro** — single-well stationary eigenstates `ψ_n(x)`, probability densities `|ψ_n(x)|²` and
-   discrete energy eigenvalues `E_n` across ten closed-form potentials.
-2. **One Well** — adds time-dependent superpositions `Ψ(x, t) = ∑ c_n e^{iφ_n} ψ_n(x) e^{−i E_n t / ħ}`,
-   wavenumber-space distributions `|φ(k)|²`, expectation/uncertainty overlays (`⟨x⟩ ± σ_x`,
-   `⟨k⟩ ± σ_k`), classical probability comparisons and calculus tools (area, `ψ′`, `ψ″`, zeros,
-   phase).
+1. **Intro** — single-well stationary eigenstates `ψ_n(x)`, probability densities `|ψ_n(x)|²`,
+   wavenumber-space distributions `|φ(k)|²` and discrete energy eigenvalues `E_n` across ten closed-form
+   potentials, with classical probability comparisons, expectation/uncertainty overlays (`⟨x⟩ ± σ_x`,
+   `⟨k⟩ ± σ_k`) and calculus tools (area, `ψ′`, `ψ″`, zeros).
+2. **One Well** — the same potentials with time-dependent superpositions
+   `Ψ(x, t) = ∑ c_n e^{iφ_n} ψ_n(x) e^{−i E_n t / ħ}`, the phase of `Ψ` as color, the `⟨x⟩ ± σ_x` overlay and
+   the classical probability comparison.
 3. **Two Wells** — symmetric/antisymmetric tunnel splitting and two-state Rabi-like oscillation in
    double square wells and smooth double Pöschl–Teller wells.
 4. **Many Wells** — `N = 1–10` coupled square or Pöschl–Teller wells forming energy bands, with an
@@ -48,13 +49,21 @@ Eleven potential types use exact or transcendental closed-form `AnalyticalSoluti
 | Finite Square Well | `−V₀` on `\|x\| < L/2`, `0` outside | Even/odd transcendental matching with evanescent `e^{−κ\|x\|}` tails |
 | Harmonic Oscillator | `½ k x²` | `E_n = ħω(n + ½)`, `ω = √(k/m)`; Hermite–Gaussian eigenstates |
 | Morse | `D_e (1 − e^{−a(x − x_e)})² − D_e` | Anharmonic `E_n` with decreasing level spacing up to dissociation; generalized Laguerre states |
-| Pöschl–Teller | `−V₀ sech²(x / a)` | Exact `sech^λ` / Gegenbauer bound states |
+| Pöschl–Teller | `−V₀ sech²(x / a)` | Exact `sech^{s−n}` / Gegenbauer bound states, `s(s + 1) = 2m a² V₀ / ħ²` |
 | Rosen–Morse | `−V₀ sech²(x / a) + B tanh(x / a)` | Asymmetric smooth step+well; Jacobi-polynomial bound states |
 | Eckart | Smooth asymmetric barrier/well | Hypergeometric bound states where well depth supports binding |
 | Asymmetric Triangle | Infinite wall at `x = 0`, linear `F x` for `x > 0` | Airy-function zeros `Ai(−ζ_n) = 0`, `E_n ∝ (F² ħ² / m)^{1/3}` |
-| Symmetric Triangular | `V₀ \|x\| / (L/2)` V-shaped well | Even (`Ai′(−ζ) = 0`) and odd (`Ai(−ζ) = 0`) Airy eigenstates |
+| Triangular | Vertical step at `x = 0`: `V₀ + O` for `x < 0` and `x > L`, ramp `O + V₀ x / L` on `0 ≤ x ≤ L` (`O` = offset) | No mirror symmetry, so no even or odd states: `A Ai(z) + B Bi(z)` on the ramp joined to exponential tails on both sides |
 | 1D Coulomb | `−α / \|x\|` | Odd-parity hydrogenic radial modes vanishing at `x = 0`, `E_N = −m α² / (2 ħ² N²)` (`N = 1, 2, …`, doubly degenerate per `\|x\|` lobe pair in 1D; odd-parity branch selected so `ψ(0) = 0` is normalizable) |
 | Double Square Well | Two finite wells of width `L`, depth `V₀`, gap `s` | Exact piecewise trigonometric/hyperbolic matching across all five regions, resolving tiny tunnel splittings `ΔE = E₁ − E₀` |
+
+Each eigenstate is normalized over the whole line. The solution grid covers the ±4 nm chart and is widened (to at
+most ±40 nm for an electron, less for heavier particles) until the listed states fit on it, so probabilities, means
+and spreads include the part beyond the chart. A state too weakly bound to fit is left out, and the energy chart
+then says that only the lowest states are shown. The 1D Coulomb grid is finer near the origin (`x ∝ u|u|`), where
+the wavelength shrinks as `√|x|`.
+
+`ψ″` in the curvature tool is `2m(V − E)ψ/ħ²`, not a numerical difference.
 
 ### Numerical shooting solver (Double Pöschl–Teller and Many Wells)
 
@@ -66,7 +75,11 @@ Wells — are solved by a **Numerov shooting** method (`src/common/model/numerov
    over `±max(4 nm, halfStructureWidth + 1.5 nm)`).
 2. Counts Sturm nodes to bracket every bound eigenvalue below the continuum threshold, exploiting
    parity symmetry when `ℰ = 0` and log-derivative matching at an interior turning point when tilted.
-3. Refines eigenfunctions by inverse iteration and trapezoidal normalization.
+3. Refines eigenfunctions by inverse iteration, keeping nearly degenerate ones orthogonal, and normalizes
+   them by the trapezoidal rule.
+
+The lowest 250 states are kept, which covers every bound state of an electron; the energy chart says so when
+there are more.
 
 A Fourier Grid Hamiltonian solver (`FGHSolver.ts`, `?numericalMethod=fgh`) is available as an
 independent spectral cross-check.
@@ -80,6 +93,10 @@ independent spectral cross-check.
   the solved bound basis (`LocalizedWavePacket.ts`), while the **Coherent** preset uses exact
   Poissonian oscillator weights for the harmonic oscillator (and a Gaussian-weighted eigenstate
   packet for other wells).
+- **Changing the well.** A superposition keeps its meaning when the potential or the mass changes: presets are
+  recomputed on the new states, a chosen state that is no longer bound is replaced by the highest one that is,
+  and custom amplitudes are renormalized, so `∫ |Ψ|² dx` stays 1. Selecting an energy level returns to a single
+  state.
 - **Wavenumber distribution.** `WavenumberTransform.ts` evaluates the Fourier transform
   `φ(k) = (2π)^{−1/2} ∫ Ψ(x, t) e^{−ikx} dx` to display `|φ(k)|²` and verify `σ_x σ_k ≥ ½`.
 - **Classical probability overlay.** Inside classically allowed intervals (`E > V(x)`), the

@@ -54,7 +54,7 @@ Educator physics: [`doc/model.md`](doc/model.md). Architecture: [`doc/implementa
 - **`BaseModel.dispose()`** must unlink any link a model makes to a global or preferences Property.
   There are none today; add the unlink there if you add a link, or `tests/memory-leak.test.ts` fails.
 - **Per-screen defaults go through the `BaseModel` constructor** (`BaseModelOptions`: potential type,
-  well width + range, superposition config) so every Property's `reset()` returns to the screen's own
+  well width + range) so every Property's `reset()` returns to the screen's own
   default. Don't assign defaults after `super()`.
 - **ψ(x,t) is cached per frame.** `getTimeEvolvedSuperposition(t)` (and its `…InNmUnits` twin) is cached on
   (bound states, superposition config, t), so the chart, its y-range fit and the tools share one evaluation.
@@ -67,6 +67,13 @@ Educator physics: [`doc/model.md`](doc/model.md). Architecture: [`doc/implementa
 - **Selected-level clamping happens in `step()`**, not while computing bound states (that re-entered
   `selectedEnergyLevelIndexProperty`'s own notification). Views must treat an index ≥ the number of
   states as "nothing selected" for up to one frame.
+- **A closed-form solution supplies eigenstates, not derivatives.** `AnalyticalSolution.createEigenstates` returns each
+  energy with ψ(x) normalized over the whole line and with a fixed sign; the base class samples it and takes
+  derivatives of that same function. Never normalize over the positions a caller asks about.
+- **The solution grid can be ten times wider than the chart** (weakly bound states), and is not uniform for the
+  Coulomb potential. Charts clip with `getVisibleSlicer`; don't assume `xGrid` spans ±4 nm or has a constant step.
+- **Accessible text about solved states depends on `potentialRevisionProperty`**, not on the parameter Properties,
+  which change 50 ms before the states are solved again.
 - **"No bound states" is not an error.** Analytical solvers throw `NoBoundStatesError`; models log it
   at debug level and show no levels.
 - **Numerical solvers see cell-averaged potentials** (`Schrodinger1DSolver.solveNumerical`), so square

@@ -100,6 +100,10 @@ turning points, derivatives, V(x) and the momentum-space transform (`getAnalytic
 launching when `?numericalMethod=fgh` is set (tests call it in `beforeAll`), and an FGH solver used before
 the load resolves falls back to Numerov.
 
+`AnalyticalSolution.solve` widens the grid it is given, up to `GridConfig.maxHalfWidth`, until the states fit, and
+drops those that still do not. `BoundStateResult.isTruncated` marks a list that is missing bound states, for this or
+because the requested number was reached; `EnergyChartNode` shows a notice.
+
 Derivatives and extrema (`getWavefunctionAtPosition`, `getWavefunction{First,Second}Derivative`,
 `getWavefunctionMinMax`) come from the `AnalyticalSolution` when there is one. Otherwise they use central
 differences on the solved grid, interpolated to x, with each extremum refined to the vertex of the parabola
@@ -120,9 +124,11 @@ Eigenstates are stored once; nothing is re-solved as time passes. `getTimeEvolve
 cₙ e^(iφₙ) ψₙ(x) e^(−iEₙt/ħ) on demand and caches the result (and its nm-unit version) for the current
 bound states, configuration and t, so every chart and tool that draws a frame shares one evaluation. The
 cached arrays are shared and `readonly`. `superpositionConfigProperty` holds the amplitudes and phases.
-The spatial presets (localized, moving, two-lobed) are defined in position space and projected onto the
-current eigenstates by `LocalizedWavePacket` (cached per bound-state result). The coherent state uses
-closed-form coefficients for the harmonic oscillator.
+It records what was chosen; `getSuperpositionConfigForBoundStates` carries that over to the current eigenstates
+(cached per bound-state result), and every view reads that. The spatial presets (localized, moving, two-lobed) are
+defined in position space and projected by `LocalizedWavePacket`. The coherent state uses closed-form coefficients
+for the harmonic oscillator. A user's change of the selected level returns to `SuperpositionType.SINGLE`; the
+model's own clamping of the selection does not.
 
 ## View
 
@@ -156,8 +162,9 @@ closed-form coefficients for the harmonic oscillator.
 ## Adding a closed-form potential
 
 1. Add a key to `PotentialType` and a variant to `SingleWellParameters` in `PotentialFunction.ts`.
-2. Implement an `AnalyticalSolution` subclass in `analytical-solutions/` (energies, wave functions on the
-   grid, V(x), turning points, derivatives). The wavenumber chart transforms the solved ψ(x) itself
+2. Implement an `AnalyticalSolution` subclass in `analytical-solutions/`: `createEigenstates` (energies and ψ(x)
+   as functions, normalized over the whole line with a fixed sign), V(x) and turning points. Sampling, derivatives
+   and extrema come from the base class. The wavenumber chart transforms the solved ψ(x) itself
    (`WavenumberTransform.ts`), so there is no per-potential Fourier transform. The classical probability comes free from
    V(x); override it only for a closed form.
 3. Add a case to `PotentialFactory` and to `createSingleWellParameters` (and to the state-count switch in
@@ -179,8 +186,11 @@ implement those capabilities; shared code must not import concrete screen classe
     `analytical-vs-numerical.test.ts`, `numerov-solver.test.ts`, `coulomb-1d-analytical.test.ts`,
     `solver-robustness.test.ts`, `wavefunction-derivatives.test.ts`, `wavenumber-transform.test.ts`,
     `fft.test.ts`, `uncertainty.test.ts` and `bound-state-cache.test.ts`.
+  - Closed-form states at single points and beyond the chart, Airy functions and ten-well arrays:
+    `closed-form-states.test.ts`, `airy.test.ts` and `large-well-arrays.test.ts` (in `tests/common/model/`).
+  - Descriptions, chart keys, tool reset and auto-pause: `tests/chart-interaction.test.ts`.
   - Superpositions and wave packets: `tests/superposition-configuration.test.ts`,
-    `tests/common/model/time-evolved-superposition.test.ts`, `coherent-state.test.ts` and
+    `tests/common/model/time-evolved-superposition.test.ts`, `superposition-updates.test.ts`, `coherent-state.test.ts` and
     `localized-wave-packet.test.ts`.
   - Screen models, handles and UI helpers: `tests/screen-models.test.ts`, `screen-timing.test.ts`,
     `initial-potential-parameters.test.ts`, `potential-handles.test.ts`,
