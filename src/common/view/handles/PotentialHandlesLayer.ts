@@ -273,20 +273,34 @@ export class PotentialHandlesLayer extends Node {
       const total = (w: number, d: number): number => count.value * w + (count.value - 1) * d;
       const tilted = (x: number, energy: number): { x: number; y: number } => ({ x: x, y: energy + field.value * x });
       const squares = [PotentialType.MULTI_SQUARE_WELL];
+
+      // Wide arrays run off the chart, so the handles are at the middle of the array, which never does: on the
+      // central well of an odd number, or the well and gap right of centre of an even number.
+      const isOdd = (): boolean => count.value % 2 === 1;
+      const gapLeft = (w: number, d: number): number => (isOdd() ? w / 2 : -d / 2);
+
+      // The depth handle is on the plateau beside the array while there is room, else on top of the gap. The side
+      // where the field lowers the plateau keeps it within the energy axis.
+      const depthHandleX = (): number => {
+        const plateauX = total(width.value, separation.value) / 2 + PLATEAU_MARGIN;
+        const x = plateauX <= MAX_HANDLE_X ? plateauX : gapLeft(width.value, separation.value) + separation.value / 2;
+        return field.value > 0 ? -x : x;
+      };
       specs.push(
-        spec(width, "wellWidth", "horizontal", squares, (w) => tilted(total(w, separation.value) / 2, depth.value / 2)),
+        spec(width, "wellWidth", "horizontal", squares, (w) =>
+          tilted(isOdd() ? w / 2 : separation.value / 2 + w, depth.value / 2),
+        ),
         {
           ...spec(separation, "wellSeparation", "horizontal", squares, (d) =>
-            tilted(total(width.value, d) / 2 - width.value, depth.value / 4),
+            tilted(gapLeft(width.value, d) + d, depth.value / 4),
           ),
           isVisibleFor: (type) => type === PotentialType.MULTI_SQUARE_WELL && count.value > 1,
         },
-        spec(depth, "wellDepth", "vertical", squares, (d) =>
-          tilted(Math.min(MAX_HANDLE_X, total(width.value, separation.value) / 2 + PLATEAU_MARGIN), d),
-        ),
+        spec(depth, "wellDepth", "vertical", squares, (d) => tilted(depthHandleX(), d)),
       );
       const smooth = [PotentialType.MULTI_POSCHL_TELLER];
-      const centralRightCenter = (w: number, s: number): number => (count.value % 2 === 0 ? 0.5 : 1) * (w + s);
+      const centralCenter = (w: number, s: number): number => (isOdd() ? 0 : (w + s) / 2);
+      const firstRightCenter = (w: number, s: number): number => (isOdd() ? 1 : 0.5) * (w + s);
       const smoothPoint = (x: number, w: number, d: number, s: number): { x: number; y: number } => ({
         x: x,
         y: smoothWellEnergy(x, count.value, w, d, s, field.value),
@@ -294,7 +308,7 @@ export class PotentialHandlesLayer extends Node {
       specs.push(
         spec(width, "wellWidth", "horizontal", smooth, (w) =>
           smoothPoint(
-            centralRightCenter(w, separation.value) + (SECH2_THREE_QUARTER_POINT * w) / 2,
+            centralCenter(w, separation.value) + (SECH2_THREE_QUARTER_POINT * w) / 2,
             w,
             depth.value,
             separation.value,
@@ -302,12 +316,12 @@ export class PotentialHandlesLayer extends Node {
         ),
         {
           ...spec(separation, "wellSeparation", "horizontal", smooth, (s) =>
-            smoothPoint(centralRightCenter(width.value, s), width.value, depth.value, s),
+            smoothPoint(firstRightCenter(width.value, s), width.value, depth.value, s),
           ),
           isVisibleFor: (type) => type === PotentialType.MULTI_POSCHL_TELLER && count.value > 1,
         },
         spec(depth, "wellDepth", "vertical", smooth, (d) =>
-          smoothPoint(centralRightCenter(width.value, separation.value), width.value, d, separation.value),
+          smoothPoint(centralCenter(width.value, separation.value), width.value, d, separation.value),
         ),
       );
     }

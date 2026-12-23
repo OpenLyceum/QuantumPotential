@@ -227,18 +227,21 @@ export class SuperpositionDialog {
 
       const pattern = StringManager.getInstance().getA11yStrings().common.controls.coefficientNamePatternStringProperty;
       const amplitudeNameProperty = new PatternStringProperty(pattern, {
-        index: i,
+        index: i + 1,
         parameter: superpositionStrings.amplitudeStringProperty,
       });
       const phaseNameProperty = new PatternStringProperty(pattern, {
-        index: i,
+        index: i + 1,
         parameter: controlStrings.phaseStringProperty,
       });
       amplitudeProperty.addDisposable(amplitudeNameProperty);
       phaseProperty.addDisposable(phaseNameProperty);
 
       rows.push([
-        new RichText(`ψ<sub>${i}</sub>`, { font: CONTROL_FONTS.STATE, fill: QuantumPotentialColors.textFillProperty }),
+        new RichText(`ψ<sub>${i + 1}</sub>`, {
+          font: CONTROL_FONTS.STATE,
+          fill: QuantumPotentialColors.textFillProperty,
+        }),
         new HSlider(amplitudeProperty, defined(amplitudeProperty.range), {
           trackSize: new Dimension2(145, 4),
           thumbSize: DIALOG_LAYOUT.THUMB_SIZE,
@@ -540,6 +543,10 @@ export class SuperpositionDialog {
       } else if (type === SuperpositionType.PSI_I_PSI_J && numStates >= 2) {
         model.superpositionTypeProperty.value = type;
         pairControls.apply();
+      } else if (type === SuperpositionType.SINGLE && boundStates) {
+        model.showSingleState();
+        syncSliders(model.getSuperpositionConfigForBoundStates(boundStates));
+        updatePreview();
       } else if (type === SuperpositionType.COHERENT && isOneWellModel(model)) {
         model.superpositionTypeProperty.value = type;
         syncSliders(model.superpositionConfigProperty.value);
@@ -571,6 +578,9 @@ export class SuperpositionDialog {
         new HBox({
           spacing: DIALOG_LAYOUT.PRESET_SPACING,
           children: [
+            presetButton(superpositionStrings.psiKStringProperty, SuperpositionType.SINGLE, () =>
+              selectPreset(SuperpositionType.SINGLE),
+            ),
             twoLowestStatesButton,
             presetButton(superpositionStrings.allStatesStringProperty, "all", allStates),
             presetButton(superpositionStrings.localizedStateStringProperty, SuperpositionType.LOCALIZED, () =>
@@ -705,7 +715,7 @@ export class SuperpositionDialog {
     const pairSlider = (label: TReadOnlyProperty<string>, property: NumberProperty) => {
       const value = new RichText("", { font: CONTROL_FONTS.LABEL, fill: QuantumPotentialColors.textFillProperty });
       property.link((index) => {
-        value.string = `${superpositionStrings.stateStringProperty.value} ${index + 1} (ψ<sub>${index}</sub>)`;
+        value.string = `${superpositionStrings.stateStringProperty.value} ${index + 1} (ψ<sub>${index + 1}</sub>)`;
       });
       return new VBox({
         spacing: DIALOG_LAYOUT.SLIDER_LABEL_SPACING,

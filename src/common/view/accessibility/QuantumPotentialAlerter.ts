@@ -10,11 +10,13 @@ import type { Node } from "scenerystack/scenery";
 import { Utterance } from "scenerystack/utterance-queue";
 import { StringManager } from "../../../i18n/StringManager.js";
 import type { BaseModel } from "../../model/BaseModel.js";
-import type { PotentialType } from "../../model/PotentialFunction.js";
 import type { SuperpositionType } from "../../model/SuperpositionType.js";
 import { QuantumPotentialDescriber } from "./QuantumPotentialDescriber.js";
 
 const a11y = StringManager.getInstance().getA11yStrings().common;
+
+/** Parameters whose changes are announced. */
+type AnnouncedParameter = "particleMass" | "wellWidth" | "wellDepth";
 
 export class QuantumPotentialAlerter extends Disposable {
   private readonly model: BaseModel;
@@ -26,6 +28,9 @@ export class QuantumPotentialAlerter extends Disposable {
   private readonly parameterUtterance = new Utterance();
   private readonly resetUtterance = new Utterance();
   private debouncedAlertTimer: number | null = null;
+
+  // What changed since the states were last solved, to be announced when they are solved again
+  private pendingAnnouncement: AnnouncedParameter | "potentialType" | null = null;
 
   public constructor(model: BaseModel, alertNode: Node) {
     super();
@@ -46,13 +51,24 @@ export class QuantumPotentialAlerter extends Disposable {
       { disposer: this },
     );
 
-    // Potential type changes
+    // A changed parameter is announced once the states have been solved for it, so that the count and energies in
+    // the announcement belong to the new potential
     this.model.potentialTypeProperty.lazyLink(
-      (newType: PotentialType) => {
-        this.alertPotentialTypeChange(newType);
+      () => {
+        this.pendingAnnouncement = "potentialType";
       },
       { disposer: this },
     );
+    const announceWhenSolved = (parameter: AnnouncedParameter) => () => {
+      // Switching potentials also changes its parameters, which the potential's own announcement covers
+      if (this.pendingAnnouncement !== "potentialType") {
+        this.pendingAnnouncement = parameter;
+      }
+    };
+    this.model.particleMassProperty.lazyLink(announceWhenSolved("particleMass"), { disposer: this });
+    this.model.wellWidthProperty.lazyLink(announceWhenSolved("wellWidth"), { disposer: this });
+    this.model.wellDepthProperty.lazyLink(announceWhenSolved("wellDepth"), { disposer: this });
+    this.model.potentialRevisionProperty.lazyLink(this.announcePendingChange);
 
     // Superposition type changes
     this.model.superpositionTypeProperty.lazyLink(
@@ -69,57 +85,17 @@ export class QuantumPotentialAlerter extends Disposable {
       },
       { disposer: this },
     );
-
-    // Mass changes (debounced)
-    this.model.particleMassProperty.lazyLink(
-      (mass: number) => {
-        this.debouncedAlert(
-          QuantumPotentialDescriber.createParameterChangeAnnouncement(
-            "particleMass",
-            mass,
-            "electronMasses",
-            a11y.energyLevelsRecalculatedStringProperty.value,
-          ),
-          500,
-        );
-      },
-      { disposer: this },
-    );
-
-    // Width changes (debounced)
-    this.model.wellWidthProperty.lazyLink(
-      (width: number) => {
-        const numLevels = this.model.getEnergyLevels().length;
-        this.debouncedAlert(
-          QuantumPotentialDescriber.createParameterChangeAnnouncement(
-            "wellWidth",
-            width,
-            "nanometers",
-            QuantumPotentialDescriber.describeBoundStateCount(numLevels),
-          ),
-          500,
-        );
-      },
-      { disposer: this },
-    );
-
-    // Depth changes (debounced)
-    this.model.wellDepthProperty.lazyLink(
-      (depth: number) => {
-        const numLevels = this.model.getEnergyLevels().length;
-        this.debouncedAlert(
-          QuantumPotentialDescriber.createParameterChangeAnnouncement(
-            "wellDepth",
-            depth,
-            "electronVolts",
-            QuantumPotentialDescriber.describeBoundStateCount(numLevels),
-          ),
-          500,
-        );
-      },
-      { disposer: this },
-    );
   }
+
+  private readonly announcePendingChange = (): void => {
+    const pending = this.pendingAnnouncement;
+    this.pendingAnnouncement = null;
+    if (pending === "potentialType") {
+      this.alertPotentialTypeChange();
+    } else if (pending !== null) {
+      this.debouncedParameterAlert(pending, 500);
+    }
+  };
 
   /**
    * Alert when energy level selection changes.
@@ -138,20 +114,18 @@ export class QuantumPotentialAlerter extends Disposable {
   }
 
   /**
-   * Alert when potential type changes.
+   * Alert that the potential type has changed, with the states it binds.
    */
-  private alertPotentialTypeChange(potentialType: PotentialType): void {
+  private alertPotentialTypeChange(): void {
+    this.cancelDebouncedAlert(); // about a parameter of the previous potential
+
     const energyLevels = this.model.getEnergyLevels();
-    const numLevels = energyLevels.length;
-    const groundEnergy = numLevels > 0 ? energyLevels[0] : undefined;
-
-    const announcement = QuantumPotentialDescriber.createPotentialTypeAnnouncement(
-      potentialType,
-      numLevels,
-      groundEnergy,
+    this.potentialTypeUtterance.alert = QuantumPotentialDescriber.createPotentialTypeAnnouncement(
+      this.model.potentialTypeProperty.value,
+      energyLevels.length,
+      energyLevels[0],
+      this.model.getBoundStates()?.isTruncated,
     );
-
-    this.potentialTypeUtterance.alert = announcement;
     this.alertNode.addAccessibleContextResponse(this.potentialTypeUtterance);
   }
 
@@ -185,32 +159,67 @@ export class QuantumPotentialAlerter extends Disposable {
   }
 
   /**
-   * Helper for debounced alerts (to avoid spamming during continuous slider changes).
+   * Announces a parameter's value and its effect once it has stopped changing (a slider drag changes it
+   * continuously). The text is made then, from the states of that moment.
    */
-  private debouncedAlert(message: string, delay: number): void {
-    if (this.debouncedAlertTimer !== null) {
-      clearTimeout(this.debouncedAlertTimer);
-    }
+  private debouncedParameterAlert(parameter: AnnouncedParameter, delay: number): void {
+    this.cancelDebouncedAlert();
 
     // biome-ignore lint/plugin/no-native-timer: async host/hardware delay (not sim step)
     this.debouncedAlertTimer = window.setTimeout(() => {
-      this.parameterUtterance.alert = message;
-      this.alertNode.addAccessibleContextResponse(this.parameterUtterance);
       this.debouncedAlertTimer = null;
+      this.parameterUtterance.alert = this.createParameterAnnouncement(parameter);
+      this.alertNode.addAccessibleContextResponse(this.parameterUtterance);
     }, delay);
   }
 
+  private createParameterAnnouncement(parameter: AnnouncedParameter): string {
+    const states = this.model.getBoundStates();
+    const stateCount = QuantumPotentialDescriber.describeBoundStateCount(
+      states?.energies.length ?? 0,
+      states?.isTruncated,
+    );
+    switch (parameter) {
+      case "particleMass":
+        return QuantumPotentialDescriber.createParameterChangeAnnouncement(
+          "particleMass",
+          this.model.particleMassProperty.value,
+          "electronMasses",
+          a11y.energyLevelsRecalculatedStringProperty.value,
+        );
+      case "wellWidth":
+        return QuantumPotentialDescriber.createParameterChangeAnnouncement(
+          "wellWidth",
+          this.model.wellWidthProperty.value,
+          "nanometers",
+          stateCount,
+        );
+      case "wellDepth":
+        return QuantumPotentialDescriber.createParameterChangeAnnouncement(
+          "wellDepth",
+          this.model.wellDepthProperty.value,
+          "electronVolts",
+          stateCount,
+        );
+    }
+  }
+
+  private cancelDebouncedAlert(): void {
+    if (this.debouncedAlertTimer !== null) {
+      clearTimeout(this.debouncedAlertTimer);
+      this.debouncedAlertTimer = null;
+    }
+  }
+
   /**
-   * Cancel any queued timer. The Axon disposer unlinks all seven model listeners.
+   * Cancel any queued timer. The Axon disposer unlinks the other model listeners.
    */
   public override dispose(): void {
     if (this.isDisposed) {
       return;
     }
-    if (this.debouncedAlertTimer !== null) {
-      clearTimeout(this.debouncedAlertTimer);
-      this.debouncedAlertTimer = null;
-    }
+    this.cancelDebouncedAlert();
+    this.model.potentialRevisionProperty.unlink(this.announcePendingChange);
     super.dispose();
   }
 }

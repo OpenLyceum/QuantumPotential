@@ -3,8 +3,9 @@
  * Displays two draggable markers and calculates the probability between them.
  */
 
-import { BooleanProperty, DerivedProperty, NumberProperty } from "scenerystack/axon";
-import { toFixed } from "scenerystack/dot";
+import { BooleanProperty, DerivedProperty, Multilink, NumberProperty, type TReadOnlyProperty } from "scenerystack/axon";
+import { Range, toFixed } from "scenerystack/dot";
+import { localeProperty } from "scenerystack/joist";
 import { Shape } from "scenerystack/kite";
 import { StringUtils } from "scenerystack/phetcommon";
 import { Circle, DragListener, KeyboardDragListener, Line, Node, Path, Rectangle, Text } from "scenerystack/scenery";
@@ -16,6 +17,7 @@ import QuantumConstants from "../../model/QuantumConstants.js";
 import type { ScreenModel } from "../../model/ScreenModels.js";
 import { SuperpositionType } from "../../model/SuperpositionType.js";
 import { defined } from "../../utils/defined.js";
+import { createMarkerKeyboardListener } from "./MarkerKeyboardListener.js";
 
 const chartStrings = StringManager.getInstance().getChartStrings();
 const unitStrings = StringManager.getInstance().getUnitStrings();
@@ -37,6 +39,9 @@ export type AreaMeasurementToolOptions = {
   viewToDataX: (x: number) => number;
   parentNode: Node; // Reference to parent chart node for coordinate conversions
 };
+
+/** Smallest distance (nm) between the two markers. */
+const MIN_MARKER_GAP_NM = 0.1;
 
 const tools = StringManager.getInstance().getA11yStrings().common.tools;
 
@@ -128,8 +133,7 @@ export class AreaMeasurementTool extends Node {
       accessibleName: tools.leftMarkerStringProperty,
       labelContent: tools.leftMarkerLabelStringProperty,
       pdomAttributes: [
-        { attribute: "aria-valuemin", value: -5 },
-        { attribute: "aria-valuemax", value: 5 },
+        { attribute: "aria-valuemin", value: options.xMinProperty.value },
         {
           attribute: "aria-valuenow",
           value: toFixed(this.leftMarkerXProperty.value, 2),
@@ -169,8 +173,7 @@ export class AreaMeasurementTool extends Node {
       accessibleName: tools.rightMarkerStringProperty,
       labelContent: tools.rightMarkerLabelStringProperty,
       pdomAttributes: [
-        { attribute: "aria-valuemin", value: -5 },
-        { attribute: "aria-valuemax", value: 5 },
+        { attribute: "aria-valuemax", value: options.xMaxProperty.value },
         {
           attribute: "aria-valuenow",
           value: toFixed(this.rightMarkerXProperty.value, 2),
@@ -195,6 +198,14 @@ export class AreaMeasurementTool extends Node {
       );
     });
 
+    // Each marker stops just short of the other
+    this.rightMarkerXProperty.link((position) => {
+      this.leftMarkerHandle.setPDOMAttribute("aria-valuemax", toFixed(position - MIN_MARKER_GAP_NM, 2));
+    });
+    this.leftMarkerXProperty.link((position) => {
+      this.rightMarkerHandle.setPDOMAttribute("aria-valuemin", toFixed(position + MIN_MARKER_GAP_NM, 2));
+    });
+
     // Create area percentage label
     this.areaLabel = new Text("", {
       font: new PhetFont({ size: 16, weight: "bold" }),
@@ -203,13 +214,32 @@ export class AreaMeasurementTool extends Node {
     });
     this.addChild(this.areaLabel);
 
+    // The live readout follows a stepped or paused superposition. While time runs it waits for the pause: the
+    // probability then changes every frame, and announcing it would talk over everything else.
+    const settledTimeProperty = new NumberProperty(model.timeProperty.value);
+    Multilink.multilink([model.timeProperty, model.isPlayingProperty], (time, isPlaying) => {
+      if (!isPlaying) {
+        settledTimeProperty.value = time;
+      }
+    });
+
     // Create accessible probability readout (live region)
     this.probabilityReadout = new Node({
       tagName: "div",
       ariaRole: "status",
       pdomAttributes: [{ attribute: "aria-live", value: "polite" }],
       innerContent: new DerivedProperty(
-        [this.leftMarkerXProperty, this.rightMarkerXProperty, this.showProperty],
+        [
+          this.leftMarkerXProperty,
+          this.rightMarkerXProperty,
+          this.showProperty,
+          model.potentialRevisionProperty,
+          model.selectedEnergyLevelIndexProperty,
+          model.superpositionTypeProperty,
+          model.superpositionConfigProperty,
+          settledTimeProperty,
+          localeProperty,
+        ],
         (left, right, show) => {
           if (!show) {
             return "";
@@ -273,7 +303,7 @@ export class AreaMeasurementTool extends Node {
 
           // Constrain to chart bounds and ensure left marker stays left of right marker
           newX = Math.max(xMinProperty.value, newX);
-          newX = Math.min(this.rightMarkerXProperty.value - 0.1, newX);
+          newX = Math.min(this.rightMarkerXProperty.value - MIN_MARKER_GAP_NM, newX);
 
           this.leftMarkerXProperty.value = newX;
         },
@@ -288,40 +318,22 @@ export class AreaMeasurementTool extends Node {
 
           // Constrain to chart bounds and ensure left marker stays left of right marker
           newX = Math.max(xMinProperty.value, newX);
-          newX = Math.min(this.rightMarkerXProperty.value - 0.1, newX);
+          newX = Math.min(this.rightMarkerXProperty.value - MIN_MARKER_GAP_NM, newX);
 
           this.leftMarkerXProperty.value = newX;
         },
         dragDelta: 1, // Regular arrow key step
         shiftDragDelta: 0.1, // Fine control with shift
-        end: () => {
-          // Announce position on drag end
-          const position = this.leftMarkerXProperty.value;
-          const displayMode = this.getDisplayMode();
-          const probability = this.calculateProbabilityInRegion(
-            this.leftMarkerXProperty.value,
-            this.rightMarkerXProperty.value,
-            displayMode,
-          );
-
-          if (this.alertTimeout) {
-            clearTimeout(this.alertTimeout);
-          }
-
-          // biome-ignore lint/plugin/no-native-timer: async host/hardware delay (not sim step)
-          this.alertTimeout = setTimeout(() => {
-            let message = StringUtils.fillIn(tools.leftMarkerMovedPatternStringProperty, {
-              position: toFixed(position, 2),
-            });
-            if (probability !== null) {
-              // getProbabilityInRegion already returns a percentage (0–100)
-              message += ` ${StringUtils.fillIn(tools.integratedProbabilityPatternStringProperty, { probability: toFixed(probability, 1) })}`;
-            }
-            utteranceQueue.addToBack(new Utterance({ alert: message }));
-            this.alertTimeout = null;
-          }, 500);
-        },
+        end: () => this.announceMarker(this.leftMarkerXProperty, tools.leftMarkerMovedPatternStringProperty),
       }),
+    );
+
+    this.leftMarkerHandle.addInputListener(
+      createMarkerKeyboardListener(
+        this.leftMarkerXProperty,
+        () => new Range(xMinProperty.value, this.rightMarkerXProperty.value - MIN_MARKER_GAP_NM),
+        () => this.announceMarker(this.leftMarkerXProperty, tools.leftMarkerMovedPatternStringProperty),
+      ),
     );
 
     // Right marker - mouse drag listener
@@ -333,7 +345,7 @@ export class AreaMeasurementTool extends Node {
 
           // Constrain to chart bounds and ensure right marker stays right of left marker
           newX = Math.min(xMaxProperty.value, newX);
-          newX = Math.max(this.leftMarkerXProperty.value + 0.1, newX);
+          newX = Math.max(this.leftMarkerXProperty.value + MIN_MARKER_GAP_NM, newX);
 
           this.rightMarkerXProperty.value = newX;
         },
@@ -348,41 +360,57 @@ export class AreaMeasurementTool extends Node {
 
           // Constrain to chart bounds and ensure right marker stays right of left marker
           newX = Math.min(xMaxProperty.value, newX);
-          newX = Math.max(this.leftMarkerXProperty.value + 0.1, newX);
+          newX = Math.max(this.leftMarkerXProperty.value + MIN_MARKER_GAP_NM, newX);
 
           this.rightMarkerXProperty.value = newX;
         },
         dragDelta: 1, // Regular arrow key step
         shiftDragDelta: 0.1, // Fine control with shift
-        end: () => {
-          // Announce position on drag end
-          const position = this.rightMarkerXProperty.value;
-          const displayMode = this.getDisplayMode();
-          const probability = this.calculateProbabilityInRegion(
-            this.leftMarkerXProperty.value,
-            this.rightMarkerXProperty.value,
-            displayMode,
-          );
-
-          if (this.alertTimeout) {
-            clearTimeout(this.alertTimeout);
-          }
-
-          // biome-ignore lint/plugin/no-native-timer: async host/hardware delay (not sim step)
-          this.alertTimeout = setTimeout(() => {
-            let message = StringUtils.fillIn(tools.rightMarkerMovedPatternStringProperty, {
-              position: toFixed(position, 2),
-            });
-            if (probability !== null) {
-              // getProbabilityInRegion already returns a percentage (0–100)
-              message += ` ${StringUtils.fillIn(tools.integratedProbabilityPatternStringProperty, { probability: toFixed(probability, 1) })}`;
-            }
-            utteranceQueue.addToBack(new Utterance({ alert: message }));
-            this.alertTimeout = null;
-          }, 500);
-        },
+        end: () => this.announceMarker(this.rightMarkerXProperty, tools.rightMarkerMovedPatternStringProperty),
       }),
     );
+
+    this.rightMarkerHandle.addInputListener(
+      createMarkerKeyboardListener(
+        this.rightMarkerXProperty,
+        () => new Range(this.leftMarkerXProperty.value + MIN_MARKER_GAP_NM, xMaxProperty.value),
+        () => this.announceMarker(this.rightMarkerXProperty, tools.rightMarkerMovedPatternStringProperty),
+      ),
+    );
+  }
+
+  /** Announces a marker's new position and the probability between the markers, once it has stopped moving. */
+  private announceMarker(positionProperty: NumberProperty, pattern: TReadOnlyProperty<string>): void {
+    if (this.alertTimeout) {
+      clearTimeout(this.alertTimeout);
+    }
+
+    // biome-ignore lint/plugin/no-native-timer: async host/hardware delay (not sim step)
+    this.alertTimeout = setTimeout(() => {
+      this.alertTimeout = null;
+      let message = StringUtils.fillIn(pattern, { position: toFixed(positionProperty.value, 2) });
+      const probability = this.calculateProbabilityInRegion(
+        this.leftMarkerXProperty.value,
+        this.rightMarkerXProperty.value,
+        this.getDisplayMode(),
+      );
+      if (probability !== null) {
+        // getProbabilityInRegion already returns a percentage (0–100)
+        message += ` ${StringUtils.fillIn(tools.integratedProbabilityPatternStringProperty, { probability: toFixed(probability, 1) })}`;
+      }
+      utteranceQueue.addToBack(new Utterance({ alert: message }));
+    }, 500);
+  }
+
+  /** Hides the tool and returns its markers to their starting positions. */
+  public reset(): void {
+    if (this.alertTimeout) {
+      clearTimeout(this.alertTimeout);
+      this.alertTimeout = null;
+    }
+    this.showProperty.reset();
+    this.leftMarkerXProperty.reset();
+    this.rightMarkerXProperty.reset();
   }
 
   private readonly getDisplayMode: () => string = () => "probabilityDensity";

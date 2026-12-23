@@ -20,7 +20,7 @@ import {
 } from "scenerystack/sun";
 import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
-import { hasElectricField, isManyWellsModel } from "../model/ModelTypeGuards.js";
+import { hasElectricField, isManyWellsModel, isOneWellModel } from "../model/ModelTypeGuards.js";
 import { PotentialType } from "../model/PotentialFunction.js";
 import type { SuperpositionScreenModel } from "../model/ScreenModels.js";
 import { FLAT_PANEL_PUSH_BUTTON_OPTIONS } from "../QuantumPotentialButtonOptions.js";
@@ -485,30 +485,22 @@ export class ControlPanelNode {
       },
     );
 
-    // Classical probability checkbox (only for OneWellModel and only in probability density mode)
-    const classicalProbabilityCheckboxContent =
-      "showClassicalProbabilityProperty" in this.model
-        ? new Checkbox(
-            this.viewState.showClassicalProbabilityProperty,
-            new Text(controlStrings.classicalProbabilityDensityStringProperty, {
-              font: CONTROL_FONTS.LABEL,
-              fill: QuantumPotentialColors.textFillProperty,
-            }),
-            {
-              ...PANEL_CHECKBOX_OPTIONS,
+    // Classical probability checkbox (only on One Well, not indented like the wave function's options below it, and enabled only in probability density mode)
+    const classicalProbabilityCheckbox = isOneWellModel(this.model)
+      ? new Checkbox(
+          this.viewState.showClassicalProbabilityProperty,
+          new Text(controlStrings.classicalProbabilityDensityStringProperty, {
+            font: CONTROL_FONTS.LABEL,
+            fill: QuantumPotentialColors.textFillProperty,
+          }),
+          {
+            ...PANEL_CHECKBOX_OPTIONS,
 
-              // PDOM
-              labelContent: a11y.controls.showClassicalProbabilityStringProperty,
-              accessibleHelpText: a11y.controls.showClassicalProbabilityHelpStringProperty,
-            },
-          )
-        : null;
-
-    const classicalProbabilityCheckbox = classicalProbabilityCheckboxContent
-      ? new Node({
-          children: [classicalProbabilityCheckboxContent],
-          layoutOptions: { leftMargin: PANEL_LAYOUT.OPTION_INDENT },
-        })
+            // PDOM
+            accessibleName: a11y.controls.showClassicalProbabilityStringProperty,
+            accessibleHelpText: a11y.controls.showClassicalProbabilityHelpStringProperty,
+          },
+        )
       : null;
 
     const waveFunctionModeProperty = new DerivedProperty(
@@ -639,8 +631,8 @@ export class ControlPanelNode {
 
     // Classical probability belongs to the Probability Density graph.
     this.viewState.displayModeProperty.link((mode: string) => {
-      if (classicalProbabilityCheckboxContent) {
-        classicalProbabilityCheckboxContent.enabled = mode === "probabilityDensity";
+      if (classicalProbabilityCheckbox) {
+        classicalProbabilityCheckbox.enabled = mode === "probabilityDensity";
       }
     });
 

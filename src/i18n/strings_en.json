@@ -103,7 +103,8 @@
     "stateLabelWavefunction": "|{{label}}|",
     "phaseRangeMin": "0",
     "phaseRangeMax": "2π",
-    "notAvailable": "N/A"
+    "notAvailable": "N/A",
+    "lowestStatesOnly": "Only the lowest {{count}} states are shown."
   },
   "units": {
     "electronVolts": "eV",
@@ -233,7 +234,7 @@
         "rosenMorse": "Variant of Pöschl-Teller with different asymptotic behavior.",
         "eckart": "Barrier potential used in molecular physics. Models quantum tunneling through barriers.",
         "asymmetricTriangle": "Tilted potential well with linear slope. Models particle in electric field.",
-        "triangular": "V-shaped potential well. Related to Airy functions.",
+        "triangular": "A vertical wall on the left and a ramp up to the same height on the right. Related to Airy functions.",
         "coulomb1D": "One-dimensional hydrogen-like attractive potential. Energy levels follow 1/n² pattern.",
         "doubleSquareWell": "Two square wells separated by barrier. Demonstrates quantum tunneling and energy level splitting.",
         "doublePoschlTeller": "Two smooth Pöschl–Teller wells. Shows tunneling and energy level splitting.",
@@ -375,7 +376,7 @@
       },
       "tools": {
         "markerPositionPattern": "Position: {{position}} nanometers",
-        "markerHelp": "Use Left/Right arrow keys to move marker. Shift+Arrow for fine control. Page Up/Down for large steps.",
+        "markerHelp": "Use Left/Right arrow keys to move marker. Shift+Arrow for fine control. Page Up/Down for large steps. Home/End for range limits.",
         "derivativeHeading": "Derivative Visualization",
         "derivativeDescription": "Showing first derivative dψ/dx (slope) of the wavefunction. The tangent line shows the rate of change at the selected position.",
         "derivativeDisabled": "Derivative visualization disabled.",
@@ -384,7 +385,7 @@
         "derivativeMarkerHelp": "Shows first derivative (slope) at selected position.",
         "derivativeReadoutPattern": "Marker at {{position}} nanometers. First derivative: {{value}}.",
         "curvatureHeading": "Curvature Visualization",
-        "curvatureDescription": "Showing second derivative d²ψ/dx². Curvature is proportional to (V(x) - E)ψ(x) according to the Schrödinger equation. Positive curvature where V > E, negative where V < E.",
+        "curvatureDescription": "Showing second derivative d²ψ/dx². Curvature is proportional to (V(x) - E)ψ(x) according to the Schrödinger equation. The curve bends away from the axis where V > E and toward it where V < E.",
         "curvatureDisabled": "Curvature visualization disabled.",
         "curvatureMarker": "Curvature Measurement Position",
         "curvatureMarkerLabel": "Position for curvature and second derivative display",

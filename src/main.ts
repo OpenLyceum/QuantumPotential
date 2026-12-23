@@ -24,6 +24,7 @@ import { Tandem } from "scenerystack/tandem";
 import { NumericalMethod } from "./common/model/NumericalMethod.js";
 import { Schrodinger1DSolver } from "./common/model/Schrodinger1DSolver.js";
 import Logger from "./common/utils/Logger.js";
+import { pauseWhenTabHidden } from "./common/view/pauseWhenTabHidden.js";
 import { StringManager } from "./i18n/StringManager.js";
 import { IntroScreen } from "./intro/IntroScreen.js";
 import { ManyWellsScreen } from "./many-wells/ManyWellsScreen.js";
@@ -81,6 +82,11 @@ function launch(): void {
     }),
     webgl: true,
   });
+  pauseWhenTabHidden(
+    sim.browserTabVisibleProperty,
+    quantumPotentialPreferences.autoPauseWhenTabHiddenProperty,
+    () => sim.selectedScreenProperty.value.model,
+  );
   sim.start();
 }
 

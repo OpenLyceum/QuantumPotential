@@ -4,7 +4,7 @@
  */
 
 import { BooleanProperty, DerivedProperty, NumberProperty } from "scenerystack/axon";
-import { toFixed } from "scenerystack/dot";
+import { Range, toFixed } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { StringUtils } from "scenerystack/phetcommon";
 import { Circle, DragListener, HBox, KeyboardDragListener, Line, Node, Path, Text, VBox } from "scenerystack/scenery";
@@ -14,6 +14,7 @@ import { StringManager } from "../../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../../QuantumPotentialColors.js";
 import type { ScreenModel } from "../../model/ScreenModels.js";
 import { defined } from "../../utils/defined.js";
+import { createMarkerKeyboardListener } from "./MarkerKeyboardListener.js";
 
 const chartStrings = StringManager.getInstance().getChartStrings();
 
@@ -95,8 +96,8 @@ export class CurvatureTool extends Node {
       accessibleName: tools.curvatureMarkerStringProperty,
       labelContent: tools.curvatureMarkerLabelStringProperty,
       pdomAttributes: [
-        { attribute: "aria-valuemin", value: -5 },
-        { attribute: "aria-valuemax", value: 5 },
+        { attribute: "aria-valuemin", value: options.xMinProperty.value },
+        { attribute: "aria-valuemax", value: options.xMaxProperty.value },
         {
           attribute: "aria-valuenow",
           value: toFixed(this.markerXProperty.value, 2),
@@ -199,6 +200,12 @@ export class CurvatureTool extends Node {
     this.lastCachedEnergyLevel = -1;
   }
 
+  /** Hides the tool and returns its marker to the starting position. */
+  public reset(): void {
+    this.showProperty.reset();
+    this.markerXProperty.reset();
+  }
+
   /**
    * Setup drag listeners for marker handle (both mouse and keyboard)
    */
@@ -223,6 +230,20 @@ export class CurvatureTool extends Node {
 
     this.marker.addInputListener(dragListener);
 
+    const announce = (): void => {
+      // Announce position and curvature value on drag end
+      const position = this.markerXProperty.value;
+      const derivatives = this.calculateDerivatives(position, "waveFunction");
+
+      if (derivatives !== null) {
+        const message = StringUtils.fillIn(tools.curvatureReadoutPatternStringProperty, {
+          position: toFixed(position, 2),
+          value: toFixed(derivatives.secondDerivative, 3),
+        });
+        utteranceQueue.addToBack(new Utterance({ alert: message }));
+      }
+    };
+
     // Keyboard drag listener
     const keyboardDragListener = new KeyboardDragListener({
       drag: (_event, listener) => {
@@ -235,22 +256,17 @@ export class CurvatureTool extends Node {
       },
       dragDelta: 1, // Regular arrow key step
       shiftDragDelta: 0.1, // Fine control with shift
-      end: () => {
-        // Announce position and curvature value on drag end
-        const position = this.markerXProperty.value;
-        const derivatives = this.calculateDerivatives(position, "waveFunction");
-
-        if (derivatives !== null) {
-          const message = StringUtils.fillIn(tools.curvatureReadoutPatternStringProperty, {
-            position: toFixed(position, 2),
-            value: toFixed(derivatives.secondDerivative, 3),
-          });
-          utteranceQueue.addToBack(new Utterance({ alert: message }));
-        }
-      },
+      end: announce,
     });
 
     this.marker.addInputListener(keyboardDragListener);
+    this.marker.addInputListener(
+      createMarkerKeyboardListener(
+        this.markerXProperty,
+        () => new Range(xMinProperty.value, xMaxProperty.value),
+        announce,
+      ),
+    );
   }
 
   /**

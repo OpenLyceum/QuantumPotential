@@ -3,7 +3,7 @@
  * for the selected energy state. This is the bottom chart in the One Well screen.
  */
 
-import { DerivedProperty, NumberProperty, Property } from "scenerystack/axon";
+import { DerivedProperty, Multilink, NumberProperty, Property } from "scenerystack/axon";
 import { AxisLine, ChartRectangle, ChartTransform, TickLabelSet, TickMarkSet } from "scenerystack/bamboo";
 import { Range, toFixed } from "scenerystack/dot";
 import { localeProperty } from "scenerystack/joist";
@@ -15,7 +15,7 @@ import { EyeToggleButton, PhetFont } from "scenerystack/scenery-phet";
 import { Checkbox, Panel } from "scenerystack/sun";
 import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
-import type { BoundStateResult, PotentialType } from "../model/PotentialFunction.js";
+import type { BoundStateResult } from "../model/PotentialFunction.js";
 import QuantumConstants from "../model/QuantumConstants.js";
 import type { ScreenModel } from "../model/ScreenModels.js";
 import { SuperpositionType } from "../model/SuperpositionType.js";
@@ -40,6 +40,9 @@ const controlStrings = StringManager.getInstance().getControlStrings();
 // Chart axis range constant (shared with EnergyChartNode)
 const X_AXIS_RANGE_NM = 4; // X-axis extends from -X_AXIS_RANGE_NM to +X_AXIS_RANGE_NM
 
+/** Seconds between updates of the chart's description while a superposition plays. */
+const DESCRIPTION_INTERVAL_SECONDS = 1;
+
 const a11y = StringManager.getInstance().getA11yStrings().common;
 
 /**
@@ -55,6 +58,17 @@ function maxFiniteAbs(values: readonly number[]): number {
     }
   }
   return max;
+}
+
+/**
+ * A function that cuts arrays sampled on xGrid (m) down to the points on the chart, plus one beyond each edge so that
+ * curves reach it. The solution grid can extend ten times farther than the chart.
+ */
+function getVisibleSlicer(xGrid: readonly number[]): (values: readonly number[]) => number[] {
+  const edge = X_AXIS_RANGE_NM * QuantumConstants.NM_TO_M;
+  const first = xGrid.findIndex((x) => x >= -edge);
+  const last = xGrid.findLastIndex((x) => x <= edge);
+  return (values) => values.slice(Math.max(0, first - 1), last + 2);
 }
 
 export class WaveFunctionChartNode extends Node {
@@ -127,8 +141,12 @@ export class WaveFunctionChartNode extends Node {
     return this.derivativeTool.showProperty;
   }
 
-  public resetVisibility(): void {
+  /** Shows the plotted state again, and puts the measuring tools away with their markers where they started. */
+  public reset(): void {
     this.curvesVisibleProperty.reset();
+    this.areaMeasurementTool.reset();
+    this.curvatureTool.reset();
+    this.derivativeTool.reset();
   }
 
   public constructor(
@@ -153,22 +171,32 @@ export class WaveFunctionChartNode extends Node {
     this.model = model;
     this.viewState = viewState;
 
-    // Set up accessible description after this.model is initialized
-    const descriptionContentProperty = new DerivedProperty(
-      [
-        model.selectedEnergyLevelIndexProperty,
-        model.potentialTypeProperty,
-        model.superpositionTypeProperty,
-        localeProperty, // rebuild the sentences on a language change
-      ],
-      (selectedIndex: number, potentialType: PotentialType, superpositionType: SuperpositionType) => {
-        return this.createWavefunctionDescription(selectedIndex, potentialType, superpositionType);
-      },
-    );
-    this.descriptionContent = descriptionContentProperty;
     this.chartWidth = options?.width ?? 600;
     this.chartHeight = options?.height ?? 140;
     this.fixedDisplayMode = options?.fixedDisplayMode;
+
+    // The mean and spread of a superposition change every frame, so while time runs they are described at
+    // intervals rather than by rewriting the page at the frame rate
+    const describedTimeProperty = new NumberProperty(model.timeProperty.value);
+    Multilink.multilink([model.timeProperty, model.isPlayingProperty], (time, isPlaying) => {
+      const interval = DESCRIPTION_INTERVAL_SECONDS * model.timeSpeedProperty.value; // 1 s of real time is 1 fs
+      if (!isPlaying || Math.abs(time - describedTimeProperty.value) >= interval) {
+        describedTimeProperty.value = time;
+      }
+    });
+    const descriptionContentProperty = new DerivedProperty(
+      [
+        model.selectedEnergyLevelIndexProperty,
+        model.superpositionTypeProperty,
+        model.superpositionConfigProperty,
+        model.potentialRevisionProperty, // the solved states
+        viewState.displayModeProperty,
+        describedTimeProperty,
+        localeProperty, // rebuild the sentences on a language change
+      ],
+      (selectedIndex, superpositionType) => this.createWavefunctionDescription(selectedIndex, superpositionType),
+    );
+    this.descriptionContent = descriptionContentProperty;
 
     this.plotWidth = this.chartWidth - this.chartMargins.left - this.chartMargins.right;
     this.plotHeight = this.chartHeight - this.chartMargins.top - this.chartMargins.bottom;
@@ -405,11 +433,7 @@ export class WaveFunctionChartNode extends Node {
    * Creates an accessible description of the wavefunction chart based on current state.
    * This provides screen reader users with meaningful information about the visualization.
    */
-  private createWavefunctionDescription(
-    selectedIndex: number,
-    _potentialType: PotentialType,
-    superpositionType: SuperpositionType,
-  ): string {
+  private createWavefunctionDescription(selectedIndex: number, superpositionType: SuperpositionType): string {
     const strings = a11y.waveFunctionChart;
     const boundStates = this.model.getBoundStates();
     if (!boundStates || boundStates.energies.length === 0) {
@@ -878,7 +902,8 @@ export class WaveFunctionChartNode extends Node {
     }
     const nmData = this.model.getWavefunctionInNmUnits(selectedIndex + 1);
     if (nmData) {
-      this.fitYRange(nmData.probabilityDensity, nmData.wavefunction);
+      const visible = getVisibleSlicer(boundStates.xGrid);
+      this.fitYRange(visible(nmData.probabilityDensity), visible(nmData.wavefunction));
     }
   }
 
@@ -944,23 +969,23 @@ export class WaveFunctionChartNode extends Node {
       return;
     }
 
-    const xGrid = boundStates.xGrid;
-    const realPartNm = nmData.realPart;
-    const imagPartNm = nmData.imagPart;
-    const probabilityDensityNm = nmData.probabilityDensity;
+    const visible = getVisibleSlicer(boundStates.xGrid);
+    const xGrid = visible(boundStates.xGrid);
+    const realPartNm = visible(nmData.realPart);
+    const imagPartNm = visible(nmData.imagPart);
 
     // Get SI units for zeros visualization (which still uses SI)
     const siData = this.model.getTimeEvolvedSuperposition(time);
-    const realPartSI = siData ? siData.realPart : realPartNm;
+    const realPartSI = siData ? siData.realPart : nmData.realPart;
 
     // Display based on mode
     const displayMode = this.getEffectiveDisplayMode();
 
     if (displayMode === "probabilityDensity") {
       // Plot probability density in nm^-1 units
-      this.plotProbabilityDensityFromArray(xGrid, probabilityDensityNm);
+      this.plotProbabilityDensityFromArray(xGrid, visible(nmData.probabilityDensity));
 
-      this.updatePositionStatistics(probabilityDensityNm);
+      this.updatePositionStatistics(nmData.probabilityDensity);
 
       // Hide wavefunction components and phase color
       this.realPartPath.visible = false;
@@ -972,7 +997,7 @@ export class WaveFunctionChartNode extends Node {
       if (this.viewState.showZerosProperty.value) {
         // For superposition, show zeros of the real part
         this.zerosVisualization.showProperty.value = true;
-        this.zerosVisualization.update(xGrid, realPartSI);
+        this.zerosVisualization.update(boundStates.xGrid, realPartSI);
       } else {
         this.zerosVisualization.showProperty.value = false;
       }
@@ -994,7 +1019,7 @@ export class WaveFunctionChartNode extends Node {
       this.zerosVisualization.showProperty.value = false;
     } else {
       // waveFunction mode - show real, imaginary, and magnitude (in nm units)
-      this.plotSuperpositionComponents(xGrid, realPartNm, imagPartNm, nmData.magnitude);
+      this.plotComponents(xGrid, realPartNm, imagPartNm, visible(nmData.magnitude));
 
       // Phase is an optional color fill beneath the magnitude curve.
       this.probabilityDensityPath.shape = null;
@@ -1011,7 +1036,7 @@ export class WaveFunctionChartNode extends Node {
       // Update zeros visualization if enabled (uses SI units)
       if (this.viewState.showZerosProperty.value) {
         this.zerosVisualization.showProperty.value = true;
-        this.zerosVisualization.update(xGrid, realPartSI);
+        this.zerosVisualization.update(boundStates.xGrid, realPartSI);
       } else {
         this.zerosVisualization.showProperty.value = false;
       }
@@ -1058,17 +1083,17 @@ export class WaveFunctionChartNode extends Node {
       return;
     }
 
-    const xGrid = boundStates.xGrid;
-    const wavefunctionNm = nmData.wavefunction;
-    const probabilityDensityNm = nmData.probabilityDensity;
+    const visible = getVisibleSlicer(boundStates.xGrid);
+    const xGrid = visible(boundStates.xGrid);
+    const wavefunctionNm = visible(nmData.wavefunction);
     const wavefunctionSI = defined(boundStates.wavefunctions[selectedIndex]);
     const displayMode = this.getEffectiveDisplayMode();
 
     if (displayMode === "probabilityDensity") {
       // Plot probability density in nm^-1 units
-      this.plotProbabilityDensityFromArray(xGrid, probabilityDensityNm);
+      this.plotProbabilityDensityFromArray(xGrid, visible(nmData.probabilityDensity));
 
-      this.updatePositionStatistics(probabilityDensityNm);
+      this.updatePositionStatistics(nmData.probabilityDensity);
 
       // Hide wavefunction component paths and phase color
       this.realPartPath.visible = false;
@@ -1079,7 +1104,7 @@ export class WaveFunctionChartNode extends Node {
       // Update zeros visualization if enabled (uses SI units)
       if (this.viewState.showZerosProperty.value) {
         this.zerosVisualization.showProperty.value = true;
-        this.zerosVisualization.update(xGrid, wavefunctionSI);
+        this.zerosVisualization.update(boundStates.xGrid, wavefunctionSI);
       } else {
         this.zerosVisualization.showProperty.value = false;
       }
@@ -1108,7 +1133,15 @@ export class WaveFunctionChartNode extends Node {
       this.zerosVisualization.showProperty.value = false;
     } else {
       // waveFunction mode - show real part, imaginary part, and magnitude (in nm units)
-      this.plotWaveFunctionComponents(xGrid, wavefunctionNm);
+      const components = this.model.getTimeEvolvedEigenstateInNmUnits(selectedIndex);
+      if (components) {
+        this.plotComponents(
+          xGrid,
+          visible(components.realPart),
+          visible(components.imagPart),
+          wavefunctionNm.map(Math.abs),
+        );
+      }
 
       // Phase is an optional color fill beneath the magnitude curve.
       this.probabilityDensityPath.shape = null;
@@ -1128,68 +1161,11 @@ export class WaveFunctionChartNode extends Node {
       // Update zeros visualization if enabled (uses SI units)
       if (this.viewState.showZerosProperty.value) {
         this.zerosVisualization.showProperty.value = true;
-        this.zerosVisualization.update(xGrid, wavefunctionSI);
+        this.zerosVisualization.update(boundStates.xGrid, wavefunctionSI);
       } else {
         this.zerosVisualization.showProperty.value = false;
       }
     }
-  }
-
-  /**
-   * Plots the wave function components (real, imaginary, magnitude) for waveFunction display mode.
-   */
-  private plotWaveFunctionComponents(xGrid: readonly number[], wavefunction: readonly number[]): void {
-    const components = this.model.getTimeEvolvedEigenstateInNmUnits(this.model.selectedEnergyLevelIndexProperty.value);
-    if (!components) {
-      return; // Selection not (yet) within the current states
-    }
-    const { realPart, imagPart } = components;
-
-    // Build points for each component
-    const realPoints: { x: number; y: number }[] = [];
-    const imagPoints: { x: number; y: number }[] = [];
-    const magnitudePoints: { x: number; y: number }[] = [];
-
-    for (let i = 0; i < xGrid.length; i++) {
-      const x = this.dataToViewX(defined(xGrid[i]) * QuantumConstants.M_TO_NM);
-
-      realPoints.push({ x, y: this.dataToViewY(defined(realPart[i])) });
-      imagPoints.push({ x, y: this.dataToViewY(defined(imagPart[i])) });
-      magnitudePoints.push({ x, y: this.dataToViewY(Math.abs(defined(wavefunction[i]))) });
-    }
-
-    // Plot real part
-    const realShape = new Shape();
-    if (realPoints.length > 0) {
-      realShape.moveTo(defined(realPoints[0]).x, defined(realPoints[0]).y);
-      for (let i = 1; i < realPoints.length; i++) {
-        realShape.lineTo(defined(realPoints[i]).x, defined(realPoints[i]).y);
-      }
-    }
-    this.realPartPath.shape = realShape;
-    this.realPartPath.visible = this.viewState.showRealPartProperty.value;
-
-    // Plot imaginary part
-    const imagShape = new Shape();
-    if (imagPoints.length > 0) {
-      imagShape.moveTo(defined(imagPoints[0]).x, defined(imagPoints[0]).y);
-      for (let i = 1; i < imagPoints.length; i++) {
-        imagShape.lineTo(defined(imagPoints[i]).x, defined(imagPoints[i]).y);
-      }
-    }
-    this.imaginaryPartPath.shape = imagShape;
-    this.imaginaryPartPath.visible = this.viewState.showImaginaryPartProperty.value;
-
-    // Plot magnitude
-    const magnitudeShape = new Shape();
-    if (magnitudePoints.length > 0) {
-      magnitudeShape.moveTo(defined(magnitudePoints[0]).x, defined(magnitudePoints[0]).y);
-      for (let i = 1; i < magnitudePoints.length; i++) {
-        magnitudeShape.lineTo(defined(magnitudePoints[i]).x, defined(magnitudePoints[i]).y);
-      }
-    }
-    this.magnitudePath.shape = magnitudeShape;
-    this.magnitudePath.visible = this.viewState.showMagnitudeProperty.value;
   }
 
   /**
@@ -1232,9 +1208,9 @@ export class WaveFunctionChartNode extends Node {
   }
 
   /**
-   * Plots superposition components (real, imaginary, magnitude).
+   * Plots the components of a wave function (real, imaginary, magnitude).
    */
-  private plotSuperpositionComponents(
+  private plotComponents(
     xGrid: readonly number[],
     realPart: readonly number[],
     imagPart: readonly number[],

@@ -103,7 +103,8 @@
     "stateLabelWavefunction": "|{{label}}|",
     "phaseRangeMin": "0",
     "phaseRangeMax": "2π",
-    "notAvailable": "N/D"
+    "notAvailable": "N/D",
+    "lowestStatesOnly": "Solo se muestran los {{count}} estados más bajos."
   },
   "units": {
     "electronVolts": "eV",
@@ -233,7 +234,7 @@
         "rosenMorse": "Variante de Pöschl-Teller con un comportamiento asintótico diferente.",
         "eckart": "Potencial de barrera usado en física molecular. Modela el efecto túnel a través de barreras.",
         "asymmetricTriangle": "Pozo inclinado con pendiente lineal. Modela una partícula en un campo eléctrico.",
-        "triangular": "Pozo de potencial en forma de V. Relacionado con las funciones de Airy.",
+        "triangular": "Una pared vertical a la izquierda y una rampa que sube hasta la misma altura a la derecha. Relacionado con las funciones de Airy.",
         "coulomb1D": "Potencial atractivo hidrogenoide en una dimensión. Los niveles de energía siguen una ley 1/n².",
         "doubleSquareWell": "Dos pozos cuadrados separados por una barrera. Muestra el efecto túnel y el desdoblamiento de los niveles de energía.",
         "doublePoschlTeller": "Dos pozos suaves de Pöschl–Teller. Muestra el efecto túnel y el desdoblamiento de niveles.",
@@ -375,7 +376,7 @@
       },
       "tools": {
         "markerPositionPattern": "Posición: {{position}} nanómetros",
-        "markerHelp": "Use las flechas izquierda/derecha para mover el marcador. Mayús+flecha para un ajuste fino. Re Pág/Av Pág para pasos grandes.",
+        "markerHelp": "Use las flechas izquierda/derecha para mover el marcador. Mayús+flecha para un ajuste fino. Re Pág/Av Pág para pasos grandes. Inicio/Fin para los límites.",
         "derivativeHeading": "Visualización de la derivada",
         "derivativeDescription": "Se muestra la primera derivada dψ/dx (pendiente) de la función de onda. La recta tangente muestra la tasa de cambio en la posición seleccionada.",
         "derivativeDisabled": "Visualización de la derivada desactivada.",
@@ -384,7 +385,7 @@
         "derivativeMarkerHelp": "Muestra la primera derivada (pendiente) en la posición seleccionada.",
         "derivativeReadoutPattern": "Marcador en {{position}} nanómetros. Primera derivada: {{value}}.",
         "curvatureHeading": "Visualización de la curvatura",
-        "curvatureDescription": "Se muestra la segunda derivada d²ψ/dx². Según la ecuación de Schrödinger, la curvatura es proporcional a (V(x) - E)ψ(x). Curvatura positiva donde V > E y negativa donde V < E.",
+        "curvatureDescription": "Se muestra la segunda derivada d²ψ/dx². Según la ecuación de Schrödinger, la curvatura es proporcional a (V(x) - E)ψ(x). La curva se aleja del eje donde V > E y se dobla hacia él donde V < E.",
         "curvatureDisabled": "Visualización de la curvatura desactivada.",
         "curvatureMarker": "Posición de medida de la curvatura",
         "curvatureMarkerLabel": "Posición donde mostrar la curvatura y la segunda derivada",

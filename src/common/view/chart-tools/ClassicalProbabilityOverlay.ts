@@ -194,8 +194,9 @@ export class ClassicalProbabilityOverlay extends Node {
     }
 
     // Draw vertical lines at turning points
-    const xLeft = dataToViewX(turningPoints.left);
-    const xRight = dataToViewX(turningPoints.right);
+    // Turning points can lie outside the chart, whose edges then bound the regions
+    const xLeft = Math.max(chartMargins.left, dataToViewX(turningPoints.left));
+    const xRight = Math.min(chartMargins.left + plotWidth, dataToViewX(turningPoints.right));
     const yTop = chartMargins.top;
     const yBottom = chartMargins.top + plotHeight;
 

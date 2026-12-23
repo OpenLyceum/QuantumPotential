@@ -103,7 +103,8 @@
     "stateLabelWavefunction": "|{{label}}|",
     "phaseRangeMin": "0",
     "phaseRangeMax": "2π",
-    "notAvailable": "N/D"
+    "notAvailable": "N/D",
+    "lowestStatesOnly": "Seuls les {{count}} états les plus bas sont affichés."
   },
   "units": {
     "electronVolts": "eV",
@@ -233,7 +234,7 @@
         "rosenMorse": "Variante de Pöschl-Teller avec un comportement asymptotique différent.",
         "eckart": "Potentiel de barrière utilisé en physique moléculaire. Modélise l'effet tunnel à travers des barrières.",
         "asymmetricTriangle": "Puits incliné à pente linéaire. Modélise une particule dans un champ électrique.",
-        "triangular": "Puits de potentiel en V. Lié aux fonctions d'Airy.",
+        "triangular": "Une paroi verticale à gauche et une rampe montant jusqu'à la même hauteur à droite. Lié aux fonctions d'Airy.",
         "coulomb1D": "Potentiel attractif hydrogénoïde à une dimension. Les niveaux d'énergie suivent une loi en 1/n².",
         "doubleSquareWell": "Deux puits carrés séparés par une barrière. Illustre l'effet tunnel et le dédoublement des niveaux d'énergie.",
         "doublePoschlTeller": "Deux puits lisses de Pöschl–Teller. Illustre l’effet tunnel et le dédoublement des niveaux.",
@@ -375,7 +376,7 @@
       },
       "tools": {
         "markerPositionPattern": "Position : {{position}} nanomètres",
-        "markerHelp": "Utilisez les flèches gauche/droite pour déplacer le repère. Maj+flèche pour un réglage fin. Page préc./Page suiv. pour de grands pas.",
+        "markerHelp": "Utilisez les flèches gauche/droite pour déplacer le repère. Maj+flèche pour un réglage fin. Page préc./Page suiv. pour de grands pas. Début/Fin pour les limites.",
         "derivativeHeading": "Visualisation de la dérivée",
         "derivativeDescription": "Affichage de la dérivée première dψ/dx (pente) de la fonction d'onde. La tangente montre le taux de variation à la position choisie.",
         "derivativeDisabled": "Visualisation de la dérivée désactivée.",
@@ -384,7 +385,7 @@
         "derivativeMarkerHelp": "Affiche la dérivée première (pente) à la position choisie.",
         "derivativeReadoutPattern": "Repère à {{position}} nanomètres. Dérivée première : {{value}}.",
         "curvatureHeading": "Visualisation de la courbure",
-        "curvatureDescription": "Affichage de la dérivée seconde d²ψ/dx². D'après l'équation de Schrödinger, la courbure est proportionnelle à (V(x) - E)ψ(x). Courbure positive où V > E, négative où V < E.",
+        "curvatureDescription": "Affichage de la dérivée seconde d²ψ/dx². D'après l'équation de Schrödinger, la courbure est proportionnelle à (V(x) - E)ψ(x). La courbe s'écarte de l'axe où V > E et s'en rapproche où V < E.",
         "curvatureDisabled": "Visualisation de la courbure désactivée.",
         "curvatureMarker": "Position de mesure de la courbure",
         "curvatureMarkerLabel": "Position où afficher la courbure et la dérivée seconde",

@@ -155,17 +155,20 @@ export class EnergyChartNode extends BaseChartNode {
     this.labelTagName = "h3";
     this.labelContent = a11y.energyChart.headingStringProperty;
     this.descriptionTagName = "p";
+    // The parameters are read when the states have been solved for them, not as soon as they change
     const descriptionContentProperty = new DerivedProperty(
       [
-        model.potentialTypeProperty,
-        model.wellWidthProperty,
-        model.wellDepthProperty,
+        model.potentialRevisionProperty,
         model.selectedEnergyLevelIndexProperty,
         localeProperty, // rebuild the sentences on a language change
       ],
-      (potentialType: PotentialType, width: number, depth: number, selectedIndex: number) => {
-        return this.createEnergyChartDescription(potentialType, width, depth, selectedIndex);
-      },
+      (_revision, selectedIndex) =>
+        this.createEnergyChartDescription(
+          model.potentialTypeProperty.value,
+          model.wellWidthProperty.value,
+          model.wellDepthProperty.value,
+          selectedIndex,
+        ),
     );
     this.descriptionContent = descriptionContentProperty;
 
@@ -218,7 +221,7 @@ export class EnergyChartNode extends BaseChartNode {
       down: (event) => {
         const index = this.getNearestLevelIndex(event);
         if (index !== null) {
-          this.model.selectedEnergyLevelIndexProperty.value = index;
+          this.model.selectEnergyLevel(index);
         }
       },
     });
@@ -241,6 +244,24 @@ export class EnergyChartNode extends BaseChartNode {
       visible: false,
     });
     this.plotContentNode.addChild(this.rightTurningPointLine);
+
+    // Says so when more states are bound than are listed; above the plot, at the end opposite the legend
+    const truncationNoticeProperty = new DerivedProperty(
+      [model.potentialRevisionProperty, chartStrings.lowestStatesOnlyStringProperty],
+      (_revision, pattern) => {
+        const states = model.getBoundStates();
+        return states?.isTruncated ? StringUtils.fillIn(pattern, { count: states.energies.length }) : "";
+      },
+    );
+    this.addChild(
+      new Text(truncationNoticeProperty, {
+        font: new PhetFont({ size: 12, style: "italic" }),
+        fill: QuantumPotentialColors.labelFillProperty,
+        maxWidth: this.plotWidth / 2,
+        left: this.chartMargins.left,
+        top: 6,
+      }),
+    );
 
     // Create legend (outside clipped area)
     this.legendNode = this.createLegend();
@@ -319,7 +340,7 @@ export class EnergyChartNode extends BaseChartNode {
     }
 
     const levels = [
-      QuantumPotentialDescriber.describeBoundStateCount(numLevels),
+      QuantumPotentialDescriber.describeBoundStateCount(numLevels, boundStates.isTruncated),
       StringUtils.fillIn(strings.groundStatePatternStringProperty, { energy: toFixed(groundEnergy, 3) }),
     ];
     if (numLevels > 1) {
@@ -365,10 +386,12 @@ export class EnergyChartNode extends BaseChartNode {
    * Arrow keys navigate between levels, Home/End jump to first/last.
    */
   private setupKeyboardNavigation(): void {
-    // Add keyboard listener to the entire chart node
+    // One listener on the chart serves every level, however often they are redrawn. The potential handles are in the
+    // chart too and use the same keys, so only events from a level count.
     this.addInputListener({
       keydown: (event: SceneryEvent<KeyboardEvent>) => {
-        if (!event.domEvent) {
+        const isFromLevel = this.energyLevelHitAreas.some(({ hitArea }) => event.trail.containsNode(hitArea));
+        if (!(event.domEvent && isFromLevel)) {
           return;
         }
 
@@ -984,7 +1007,7 @@ export class EnergyChartNode extends BaseChartNode {
         hitArea.addInputListener({
           click: () => {
             if (index >= 0 && index < boundStates.energies.length) {
-              this.model.selectedEnergyLevelIndexProperty.value = index;
+              this.model.selectEnergyLevel(index);
             }
           },
         });

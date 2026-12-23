@@ -29,18 +29,19 @@ export class QuantumPotentialScreenSummaryContent extends ScreenSummaryContent {
   public constructor(model: BaseModel, options: ScreenSummaryOptions) {
     const summaryStrings = StringManager.getInstance().getA11yStrings().common.screenSummary;
 
-    // Live description of the current state. The locale string Properties are dependencies so the
+    // Live description of the current state, rebuilt when the states have been solved again: potentialTypeProperty
+    // changes before that, and reading the levels then would pair the new name with the old energies. The locale string Properties are dependencies so the
     // sentence is rebuilt on a language change as well as on a model change.
     const currentStateProperty = new DerivedProperty(
       [
-        model.potentialTypeProperty,
+        model.potentialRevisionProperty,
         model.selectedEnergyLevelIndexProperty,
         summaryStrings.currentStatePatternStringProperty,
         summaryStrings.currentStateNoStatesPatternStringProperty,
       ],
-      (potentialType, levelIndex, currentStatePattern, noStatesPattern) => {
+      (_revision, levelIndex, currentStatePattern, noStatesPattern) => {
         const energyLevels = model.getEnergyLevels();
-        const potential = QuantumPotentialDescriber.getPotentialTypeName(potentialType);
+        const potential = QuantumPotentialDescriber.getPotentialTypeName(model.potentialTypeProperty.value);
 
         // The selection can briefly exceed the level count until the model clamps it on its next step
         const energy = energyLevels[levelIndex];

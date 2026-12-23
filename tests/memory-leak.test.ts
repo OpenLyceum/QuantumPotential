@@ -171,6 +171,36 @@ describe("SuperpositionDialog open/exit cycles", () => {
     }
   });
 
+  it("applies the state it opens on, or goes back to a single one", async () => {
+    const model = new TwoWellsModel();
+    model.selectEnergyLevel(2);
+    const openAndPress = async (...labels: string[]): Promise<void> => {
+      new SuperpositionDialog(model, model.superpositionTypeProperty.value).show();
+      const popup = shownPopups.at(-1)!;
+      for (const label of labels) {
+        press(findButton(popup, label));
+      }
+      await settle();
+    };
+    const ok = superpositionStrings.okButtonStringProperty.value;
+    const getAmplitudes = () => model.getSuperpositionConfigForBoundStates(model.getBoundStates()!).amplitudes;
+
+    await openAndPress(ok);
+    expect(model.superpositionTypeProperty.value).toBe(SuperpositionType.SINGLE);
+    expect(getAmplitudes().indexOf(1)).toBe(2);
+
+    await openAndPress(superpositionStrings.psiIPsiJStringProperty.value, ok);
+    expect(model.superpositionTypeProperty.value).toBe(SuperpositionType.PSI_I_PSI_J);
+    const squares = getAmplitudes().map((amplitude) => amplitude ** 2);
+    expect(squares[0]).toBeCloseTo(0.5, 12);
+    expect(squares[1]).toBeCloseTo(0.5, 12);
+
+    await openAndPress(superpositionStrings.psiKStringProperty.value, ok);
+    expect(model.superpositionTypeProperty.value).toBe(SuperpositionType.SINGLE);
+    expect(getAmplitudes().indexOf(1)).toBe(2);
+    model.dispose();
+  });
+
   const watched = () => [
     superpositionStrings.superpositionDialogTitleStringProperty,
     superpositionStrings.okButtonStringProperty,

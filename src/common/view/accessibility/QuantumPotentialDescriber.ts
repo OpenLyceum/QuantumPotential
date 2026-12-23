@@ -17,6 +17,7 @@ import type { PotentialType } from "../../model/PotentialFunction.js";
 import { SuperpositionType } from "../../model/SuperpositionType.js";
 
 const a11y = StringManager.getInstance().getA11yStrings().common;
+const chartStrings = StringManager.getInstance().getChartStrings();
 
 /** Adjustable model parameters that have a localized name and effect description. */
 export type QuantumPotentialParameter = keyof typeof a11y.parameters extends `${infer K}StringProperty` ? K : never;
@@ -89,8 +90,14 @@ export const QuantumPotentialDescriber = {
       : StringUtils.fillIn(a11y.nodesPatternStringProperty, { count: count });
   },
 
-  /** "Found N bound states." or "No bound states found …" */
-  describeBoundStateCount(count: number): string {
+  /**
+   * "Found N bound states." or "No bound states found …"; "Only the lowest N states are shown." when the potential
+   * binds more than are listed.
+   */
+  describeBoundStateCount(count: number, isTruncated = false): string {
+    if (isTruncated) {
+      return StringUtils.fillIn(chartStrings.lowestStatesOnlyStringProperty, { count: count });
+    }
     if (count === 0) {
       return a11y.noBoundStatesStringProperty.value;
     }
@@ -119,12 +126,13 @@ export const QuantumPotentialDescriber = {
     potentialType: PotentialType,
     numBoundStates: number,
     groundStateEnergy?: number,
+    isTruncated = false,
   ): string {
     const parts = [
       StringUtils.fillIn(a11y.potentialChangedPatternStringProperty, {
         potential: QuantumPotentialDescriber.getPotentialTypeName(potentialType),
       }),
-      QuantumPotentialDescriber.describeBoundStateCount(numBoundStates),
+      QuantumPotentialDescriber.describeBoundStateCount(numBoundStates, isTruncated),
     ];
     if (numBoundStates > 0 && groundStateEnergy !== undefined) {
       parts.push(

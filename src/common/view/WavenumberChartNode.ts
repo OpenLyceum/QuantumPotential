@@ -17,7 +17,6 @@ import { Line, Node, Path, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { StringManager } from "../../i18n/StringManager.js";
 import QuantumPotentialColors from "../../QuantumPotentialColors.js";
-import type { PotentialType } from "../model/PotentialFunction.js";
 import type { ScreenModel } from "../model/ScreenModels.js";
 import { defined } from "../utils/defined.js";
 import { computeTickSpacing, getTickDecimals } from "./ChartTickSpacing.js";
@@ -89,13 +88,10 @@ export class WavenumberChartNode extends Node {
     const descriptionContentProperty = new DerivedProperty(
       [
         model.selectedEnergyLevelIndexProperty,
-        model.potentialTypeProperty,
-        model.wellWidthProperty,
+        model.potentialRevisionProperty, // the solved states
         localeProperty, // rebuild the sentences on a language change
       ],
-      (selectedIndex: number, potentialType: PotentialType, width: number) => {
-        return this.createWavenumberDescription(selectedIndex, potentialType, width);
-      },
+      (selectedIndex) => this.createWavenumberDescription(selectedIndex),
     );
     this.descriptionContent = descriptionContentProperty;
     this.chartWidth = options?.width ?? 600;
@@ -186,7 +182,7 @@ export class WavenumberChartNode extends Node {
    * Creates an accessible description of the wavenumber chart based on current state.
    * This provides screen reader users with meaningful information about the momentum distribution.
    */
-  private createWavenumberDescription(selectedIndex: number, _potentialType: PotentialType, _width: number): string {
+  private createWavenumberDescription(selectedIndex: number): string {
     const strings = a11y.wavenumberChart;
     const distribution = this.model.getWavenumberDistribution(selectedIndex);
     if (!distribution) {
