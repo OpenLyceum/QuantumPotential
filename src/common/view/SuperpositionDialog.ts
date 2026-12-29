@@ -729,6 +729,7 @@ export class SuperpositionDialog {
                 trackSize: new Dimension2(180, 4),
                 constrainValue: Math.round,
                 keyboardStep: 1,
+                shiftKeyboardStep: 1,
                 thumbSize: DIALOG_LAYOUT.THUMB_SIZE,
                 accessibleName: label,
               }),
